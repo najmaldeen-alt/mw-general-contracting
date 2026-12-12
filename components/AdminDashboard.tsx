@@ -6,6 +6,7 @@ import {
   Search,
   Settings,
   TableProperties,
+  Images,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -18,6 +19,7 @@ import {
   type RequestStatus,
 } from '../src/shared/contracting.ts';
 import { AdminSettingsPanel } from './AdminSettingsPanel.tsx';
+import { AdminContentPanel } from './AdminContentPanel.tsx';
 import { RequestDetailsModal } from './RequestDetailsModal.tsx';
 
 interface AdminDashboardProps {
@@ -56,7 +58,7 @@ export function AdminDashboard({
   onLogout,
   onBackHome,
 }: AdminDashboardProps) {
-  const [activeTab, setActiveTab] = useState<'requests' | 'settings'>('requests');
+  const [activeTab, setActiveTab] = useState<'requests' | 'settings' | 'content'>('content');
 
   // Query state
   const [search, setSearch] = useState('');
@@ -269,6 +271,14 @@ export function AdminDashboard({
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('content')}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${activeTab === 'content' ? 'bg-[#C89B3C] text-[#0B172A]' : 'text-slate-300 hover:text-white'}`}
+              >
+                <Images className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>المحتوى والصور</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('settings')}
                 className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTab === 'settings'
@@ -306,7 +316,9 @@ export function AdminDashboard({
       </header>
 
       <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        {activeTab === 'settings' ? (
+        {activeTab === 'content' ? (
+          <AdminContentPanel token={token} onUnauthorized={() => onLogout('انتهت صلاحية الجلسة، يرجى إعادة تسجيل الدخول.')} />
+        ) : activeTab === 'settings' ? (
           <AdminSettingsPanel
             token={token}
             config={config}

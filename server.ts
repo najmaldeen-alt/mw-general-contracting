@@ -18,13 +18,12 @@ import {
   createQuoteRequestWithIdempotency,
   getAdminRequestById,
   getDb,
-  getPublicSiteConfig,
   listAllRequestsForExport,
   queryAdminRequests,
   updateAdminRequest,
-  updateSiteConfig,
 } from './src/server/db.ts';
 import { STATUS_LABELS } from './src/shared/contracting.ts';
+import { readCompanyContent, writeCompanyContent } from './src/server/github-content.ts';
 import { isValidStatus, sanitizeCsvCell, validateQuotePayload } from './src/shared/validation.ts';
 
 interface RateBucket {
@@ -88,11 +87,14 @@ export function createApp() {
   const setupLimiter = createRateLimiter(5, 60 * 60 * 1000);
 
   // Public site configuration (never leaks admin emails or secrets)
-  app.get('/api/public/config', (_req, res) => {
+  app.get('/api/public/config', async (_req, res) => {
     try {
-      res.json({ config: getPublicSiteConfig() });
+      const company = await readCompanyContent();
+      const { headOfficeAddress: _privateAddress, ...config } = company;
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.json({ config });
     } catch {
-      res.status(500).json({ error: 'تعذر تحميل إعدادات الموقع.' });
+      res.status(503).json({ error: 'تعذر تحميل بيانات المؤسسة حالياً.' });
     }
   });
 
@@ -411,23 +413,22 @@ export function createApp() {
   });
 
   // Update public site configuration (contact numbers, city, license, warranty terms)
-  app.put('/api/admin/settings', requireAdmin, (req: AdminRequest, res) => {
-    const body = (req.body ?? {}) as Record<string, unknown>;
+  app.put('/api/admin/settings', requireAdmin, async (req: AdminRequest, res) => {
     try {
-      const config = updateSiteConfig({
-        companyName: typeof body.companyName === 'string' ? body.companyName : undefined,
-        companyNameEn: typeof body.companyNameEn === 'string' ? body.companyNameEn : undefined,
-        phone: typeof body.phone === 'string' ? body.phone : undefined,
-        whatsapp: typeof body.whatsapp === 'string' ? body.whatsapp : undefined,
-        officialEmail: typeof body.officialEmail === 'string' ? body.officialEmail : undefined,
-        primaryCity: typeof body.primaryCity === 'string' ? body.primaryCity : undefined,
-        serviceScope: typeof body.serviceScope === 'string' ? body.serviceScope : undefined,
-        licenseInfo: typeof body.licenseInfo === 'string' ? body.licenseInfo : undefined,
-        warrantyPolicy: typeof body.warrantyPolicy === 'string' ? body.warrantyPolicy : undefined,
-      });
-      res.json({ config });
-    } catch {
-      res.status(500).json({ error: 'تعذر حفظ إعدادات الموقع.' });
+      const config = await writeCompanyContent(req.body ?? {});
+      const { headOfficeAddress: _privateAddress, ...publicConfig } = config;
+      res.json({ config: publicConfig });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'GITHUB_CONTENT_TOKEN_MISSING') {
+        res.status(503).json({ error: 'لم يتم ربط مفتاح حفظ المحتوى في إعدادات الاستضافة بعد.' });
+        return;
+      }
+      if (error instanceof Error && error.message === 'GITHUB_CONTENT_CONFLICT') {
+        res.status(409).json({ error: 'تغير الملف في GitHub بالتزامن. أعد تحميل الصفحة ثم حاول مجدداً.' });
+        return;
+      }
+      console.error('Company content update failed');
+      res.status(502).json({ error: 'تعذر حفظ بيانات المؤسسة في GitHub.' });
     }
   });
 

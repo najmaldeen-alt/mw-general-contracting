@@ -9,7 +9,7 @@ npm install --include=dev
 npm run dev
 ```
 
-يفتح الموقع على المنفذ 3000. في التطوير يمكن قراءة ملف `content/company.json` محلياً عند عدم ضبط رمز GitHub، لكن الحفظ والرفع يتطلبان متغير `GH_CONTENT_TOKEN`.
+انسخ `.env.example` إلى `.env` وأدخل بريد المشرف وكلمة مروره محلياً. يفتح الموقع على المنفذ 3000. في التطوير يمكن قراءة ملف `content/company.json` محلياً عند عدم ضبط رمز GitHub، لكن الحفظ والرفع يتطلبان متغير `GH_CONTENT_TOKEN`.
 
 ## أقسام الموقع
 
@@ -42,6 +42,13 @@ npm run dev
 - `ADMIN_EMAIL`: بريد المشرف.
 - `ADMIN_PASSCODE`: كلمة مرور قوية لا تقل عن 16 حرفاً.
 - `SESSION_SECRET`: يولده Render تلقائياً عبر `generateValue`.
+
+## إنشاء مفتاح GitHub لحفظ الصور والمحتوى
+1. افتح GitHub Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens.
+2. أنشئ رمزاً جديداً، واجعل Resource owner هو `najmaldeen-alt`.
+3. اختر المستودع `mw-general-contracting` فقط.
+4. في Repository permissions اجعل **Contents = Read and write** فقط.
+5. أنشئ الرمز وانسخه مباشرة إلى المتغير السري `GH_CONTENT_TOKEN` في Render. لا ترسله في المحادثة ولا تحفظه في ملفات المشروع.
 
 ## النشر المجاني عبر Render
 

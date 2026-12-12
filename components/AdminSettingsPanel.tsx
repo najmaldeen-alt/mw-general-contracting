@@ -146,6 +146,18 @@ export function AdminSettingsPanel({
 
         <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
           <div>
+            <label htmlFor="set-company-name" className="mb-1.5 block text-xs font-semibold text-slate-700">اسم المؤسسة بالعربية</label>
+            <input id="set-company-name" value={form.companyName} onChange={e=>setForm(p=>({...p,companyName:e.target.value}))} className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"/>
+          </div>
+          <div>
+            <label htmlFor="set-company-name-en" className="mb-1.5 block text-xs font-semibold text-slate-700">اسم المؤسسة بالإنجليزية</label>
+            <input id="set-company-name-en" dir="ltr" value={form.companyNameEn} onChange={e=>setForm(p=>({...p,companyNameEn:e.target.value}))} className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-left text-sm"/>
+          </div>
+          <div className="sm:col-span-2">
+            <label htmlFor="set-head-office" className="mb-1.5 block text-xs font-semibold text-slate-700">موقع المقر / العنوان</label>
+            <input id="set-head-office" value={form.headOfficeAddress} onChange={e=>setForm(p=>({...p,headOfficeAddress:e.target.value}))} placeholder="العنوان الذي ترغب بعرضه للزوار" className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"/>
+          </div>
+          <div>
             <label htmlFor="set-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
               رقم هاتف المؤسسة
             </label>
@@ -264,8 +276,7 @@ export function AdminSettingsPanel({
         <div className="rounded-xl border border-slate-200 bg-white p-6">
           <h3 className="text-base font-bold text-[#0B172A]">النسخ الاحتياطي واستعادة البيانات</h3>
           <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            يمكنك تحميل نسخة احتياطية كاملة لقاعدة بيانات الطلبات وسجل النشاط والإعدادات بصيغة JSON لاستعادتها عند
-            الحاجة، بالإضافة إلى تصدير CSV لمتابعة الجداول.
+            يمكنك إدارة محتوى الموقع والصور من قسم «المحتوى والصور». لا يخزن الموقع بيانات طلبات العملاء؛ يرسلها الزائر مباشرة عبر واتساب.
           </p>
           <button
             type="button"
@@ -278,12 +289,13 @@ export function AdminSettingsPanel({
             ) : (
               <Download className="h-4 w-4 text-[#B1862C]" aria-hidden="true" />
             )}
-            <span>تنزيل نسخة احتياطية كاملة (JSON)</span>
+            <span>تنزيل نسخة إعدادات النظام (JSON)</span>
           </button>
         </div>
 
         <form onSubmit={handleChangePassword} className="rounded-xl border border-slate-200 bg-white p-6">
-          <h3 className="text-base font-bold text-[#0B172A]">تحديث كلمة مرور المشرف</h3>
+          <h3 className="text-base font-bold text-[#0B172A]">أمان حساب المشرف</h3>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">في الاستضافة، بيانات دخول المشرف تُدار من متغيرات البيئة في Render، ولا تُحفظ في قاعدة بيانات مؤقتة.</p>
           {pwdMessage && (
             <p
               className={`mt-3 rounded-lg px-3 py-2 text-xs font-medium ${

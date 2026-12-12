@@ -17,7 +17,7 @@ export interface CompanyContent {
 }
 const DEFAULT_COMPANY: CompanyContent = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة', companyNameEn: 'MW General Contracting',
-  phone: '', whatsapp: '', officialEmail: '', headOfficeAddress: '', primaryCity: '',
+  phone: '', whatsapp: '', officialEmail: '', headOfficeAddress: '', primaryCity: '', heroImage: '', aboutImage: '',
   serviceScope: '', licenseInfo: '', warrantyPolicy: '',
 };
 function repository(): string { return process.env.GITHUB_CONTENT_REPOSITORY?.trim() || DEFAULT_REPOSITORY; }

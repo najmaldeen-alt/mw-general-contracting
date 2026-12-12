@@ -175,7 +175,7 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
           <div className="lg:col-span-6">
             <div className="relative h-72 overflow-hidden rounded-xl border border-slate-800 sm:h-96 lg:h-full lg:min-h-[420px]">
               <ResilientImage
-                src={HERO_IMG}
+                src={config.heroImage || HERO_IMG}
                 alt="مشروع مبنى تجاري وسكني حديث منفذ بمعايير المقاولات العامة"
                 className="h-full w-full object-cover"
                 fallbackTitle="مؤسسة إم دبليو للمقاولات العامة"
@@ -195,7 +195,7 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
           <div className="lg:col-span-5">
             <div className="h-72 overflow-hidden rounded-xl border border-slate-200 sm:h-80 lg:h-full">
               <ResilientImage
-                src={ABOUT_IMG}
+                src={config.aboutImage || ABOUT_IMG}
                 alt="فريق المهندسين والمشرفين أثناء مراجعة المخططات في موقع العمل"
                 className="h-full w-full object-cover"
                 fallbackTitle="الإشراف الهندسي وإدارة المواقع"

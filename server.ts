@@ -15,7 +15,6 @@ import {
 } from './src/server/auth.ts';
 import {
   createJsonBackupSnapshot,
-  createQuoteRequestWithIdempotency,
   getAdminRequestById,
   getDb,
   listAllRequestsForExport,
@@ -24,7 +23,7 @@ import {
 } from './src/server/db.ts';
 import { STATUS_LABELS } from './src/shared/contracting.ts';
 import { readCompanyContent, writeCompanyContent, readSiteCollections, writeSiteCollection, uploadSiteImage } from './src/server/github-content.ts';
-import { isValidStatus, sanitizeCsvCell, validateQuotePayload } from './src/shared/validation.ts';
+import { isValidStatus, sanitizeCsvCell } from './src/shared/validation.ts';
 
 interface RateBucket {
   count: number;
@@ -82,7 +81,6 @@ export function createApp() {
 
   app.use(express.json({ limit: '7mb' }));
 
-  const submitLimiter = createRateLimiter(12, 10 * 60 * 1000);
   const loginLimiter = createRateLimiter(15, 15 * 60 * 1000);
   const setupLimiter = createRateLimiter(5, 60 * 60 * 1000);
 
@@ -145,75 +143,10 @@ export function createApp() {
     }
   });
 
-  // Public quote request submission endpoint (Server-side validation + idempotency + rate limit + honeypot)
-  app.post('/api/submit-request', (req, res) => {
-    const ip = getClientIp(req);
-    const rate = submitLimiter(ip);
-    if (!rate.allowed) {
-      res.setHeader('Retry-After', String(rate.retryAfterSec));
-      res.status(429).json({
-        error: 'تم تجاوز الحد المسموح من المحاولات مؤقتاً. يرجى المحاولة بعد قليل.',
-      });
-      return;
-    }
-
-    const body = (req.body ?? {}) as Record<string, unknown>;
-    const validation = validateQuotePayload({
-      fullName: typeof body.fullName === 'string' ? body.fullName : '',
-      phone: typeof body.phone === 'string' ? body.phone : '',
-      service: typeof body.service === 'string' ? body.service : '',
-      city: typeof body.city === 'string' ? body.city : '',
-      district: typeof body.district === 'string' ? body.district : '',
-      projectType: typeof body.projectType === 'string' ? body.projectType : undefined,
-      details: typeof body.details === 'string' ? body.details : undefined,
-      privacyAccepted: body.privacyAccepted === true,
-      honeypot: typeof body.honeypot === 'string' ? body.honeypot : '',
-    });
-
-    if (validation.botDetected) {
-      res.status(400).json({ error: 'تعذر معالجة الطلب.' });
-      return;
-    }
-
-    if (!validation.valid) {
-      res.status(400).json({
-        error: 'يرجى التحقق من الحقول المطلوبة وإدخال بيانات صحيحة.',
-        fieldErrors: validation.errors,
-      });
-      return;
-    }
-
-    const headerKey = req.headers['idempotency-key'];
-    const idempotencyKey =
-      typeof headerKey === 'string'
-        ? headerKey
-        : typeof body.idempotencyKey === 'string'
-          ? body.idempotencyKey
-          : undefined;
-
-    try {
-      const result = createQuoteRequestWithIdempotency({
-        idempotencyKey,
-        fullName: validation.sanitized.fullName,
-        phone: validation.sanitized.phone,
-        service: validation.sanitized.service,
-        city: validation.sanitized.city,
-        district: validation.sanitized.district,
-        projectType: validation.sanitized.projectType,
-        details: validation.sanitized.details,
-      });
-
-      res.status(result.deduplicated ? 200 : 201).json({
-        ok: true,
-        requestNumber: result.requestNumber,
-        deduplicated: result.deduplicated,
-      });
-    } catch {
-      console.error('Quote request persistence error');
-      res.status(500).json({
-        error: 'حدث خطأ أثناء حفظ الطلب. يرجى المحاولة مرة أخرى.',
-      });
-    }
+  // Customer enquiries are sent directly by the browser to the owner's WhatsApp.
+  // This endpoint is intentionally disabled to prevent server-side persistence.
+  app.post('/api/submit-request', (_req, res) => {
+    res.status(410).json({ error: 'أصبح إرسال الطلبات مباشراً عبر واتساب، ولا تُحفظ الطلبات داخل الموقع.' });
   });
 
   // Admin auth status

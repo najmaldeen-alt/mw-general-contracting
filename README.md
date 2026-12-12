@@ -1,50 +1,66 @@
 # MW General Contracting — مؤسسة إم دبليو للمقاولات العامة
 
-نظام الموقع العام ولوحة إدارة طلبات عروض الأسعار لمؤسسة إم دبليو للمقاولات العامة.
+موقع تعريفي للمؤسسة مع لوحة مشرف لإدارة بيانات المؤسسة والصور والأعمال والإعلانات.
 
-## 1. تشغيل المشروع محلياً
-
-1. تثبيت الاعتماديات:
-   ```bash
-   npm install
-   ```
-2. إعداد متغيرات البيئة الاختيارية (راجع `.env.example`):
-   - `ADMIN_EMAIL` و `ADMIN_PASSCODE` (اختياري؛ في حال عدم ضبطهما، توفر صفحة `/admin` نموذج إعداد لمرة واحدة لحساب المشرف الأول).
-   - `SESSION_SECRET` (مفتاح توقيع جلسات الإدارة؛ يولد الخادم مفتاحاً عشوائياً تلقائياً في الذاكرة عند غيابه).
-3. تشغيل بيئة التطوير على المنفذ `3000`:
-   ```bash
-   npm run dev
-   ```
-4. بناء نسخة الإنتاج وتشغيلها:
-   ```bash
-   npm run build
-   npm start
-   ```
-
-## 2. المسارات الرئيسية
-
-- `/`: الموقع العام للزوار (الرئيسية، من نحن، الخدمات الثماني، الضمان، نموذج طلب عرض السعر، التواصل المباشر).
-- `/privacy`: سياسة الخصوصية وحماية البيانات الشخصية.
-- `/admin`: بوابة المشرف المستقلة (تسجيل الدخول، الإحصائيات، جدول الطلبات، التصفية، التصدير CSV، تفاصيل الطلب وسجل النشاط، إعدادات المؤسسة، والنسخ الاحتياطي).
-- أي مسار غير معرف يعرض صفحة `404` باللغة العربية.
-
-## 3. قاعدة البيانات والملفات التسليمية
-
-- يعمل الخادم المحلي عبر `node:sqlite` في `.data/mw_contracting.sqlite` مع قيود `CHECK` ومفاتيح `Idempotency` وسجل التعديلات `request_activity`.
-- تتوفر كذلك ملفات الترحيل المرجعية لـ PostgreSQL / Supabase في:
-  - `supabase/migrations/001_create_tables.sql`
-  - `supabase/migrations/002_permissions.sql`
-  - `supabase/migrations/003_functions_triggers.sql`
-  - `supabase/functions/submit-request/index.ts`
-
-## 4. النسخ الاحتياطي والاستعادة
-
-- من لوحة المشرف ← **إعدادات المؤسسة** ← **تنزيل نسخة احتياطية كاملة (JSON)** لحفظ جميع الطلبات وسجل التعديلات والإعدادات.
-- كما يمكن تصدير قائمة الطلبات بصيغة CSV الآمنة ضد حقن الصيغ (`CSV Injection`).
-
-## 5. الاختبارات الآلية
+## تشغيل المشروع محلياً
 
 ```bash
-npx --yes tsx --test src/shared/validation.test.ts
-npx --yes tsx --test src/server/server.test.ts
+npm install --include=dev
+npm run dev
 ```
+
+يفتح الموقع على المنفذ 3000. في التطوير يمكن قراءة ملف `content/company.json` محلياً عند عدم ضبط رمز GitHub، لكن الحفظ والرفع يتطلبان متغير `GH_CONTENT_TOKEN`.
+
+## أقسام الموقع
+
+- `/`: الصفحة العامة والخدمات وآخر الأعمال والإعلانات ونموذج التواصل.
+- `/privacy`: سياسة الخصوصية.
+- `/admin`: لوحة المشرف، إدارة بيانات المؤسسة وصورها، المشاريع والإعلانات.
+
+## تخزين المحتوى والتواصل
+
+- بيانات المؤسسة في `content/company.json`.
+- الأعمال في `content/projects.json`.
+- الإعلانات في `content/advertisements.json`.
+- الصور في `public/uploads/company` و`public/uploads/projects` و`public/uploads/advertisements`.
+- عند حفظ المحتوى أو رفع صورة، يكتب الخادم مباشرة إلى GitHub Contents API باستخدام رمز محفوظ في متغير بيئة الخادم فقط.
+- أنواع الصور المقبولة JPEG وPNG وWEBP، والحد الأعلى 5 ميجابايت للصورة.
+- نموذج العملاء لا يرسل البيانات إلى خادم الموقع ولا يخزنها؛ يجهز رسالة واتساب، ثم يرسلها العميل بنفسه بعد فتح واتساب والضغط على إرسال.
+- مسار API القديم `/api/submit-request` معطل ويعيد HTTP 410.
+
+## متغيرات البيئة
+
+### التطوير المحلي
+- `GH_CONTENT_TOKEN`: رمز GitHub بصلاحية Contents قراءة وكتابة للمستودع فقط عند الحاجة إلى حفظ الملفات أو رفع الصور.
+- `GITHUB_CONTENT_REPOSITORY`: افتراضياً `najmaldeen-alt/mw-general-contracting`.
+- `GITHUB_CONTENT_BRANCH`: افتراضياً `main`.
+- `ADMIN_EMAIL` و`ADMIN_PASSCODE`: بيانات المشرف.
+
+### الإنتاج على Render
+يجب ضبط المتغيرات التالية في صفحة Environment الخاصة بالخدمة، ولا تضعها داخل ملفات GitHub:
+- `GH_CONTENT_TOKEN`: Fine-grained token محدود للمستودع مع Contents: Read and write.
+- `ADMIN_EMAIL`: بريد المشرف.
+- `ADMIN_PASSCODE`: كلمة مرور قوية لا تقل عن 16 حرفاً.
+- `SESSION_SECRET`: يولده Render تلقائياً عبر `generateValue`.
+
+## النشر المجاني عبر Render
+
+ملف `render.yaml` جاهز كـ Blueprint:
+1. افتح https://dashboard.render.com/blueprints
+2. اختر المستودع `najmaldeen-alt/mw-general-contracting`.
+3. راجع الخدمة `mw-general-contracting-preview`.
+4. أدخل القيم السرية للمتغيرات الثلاثة `GH_CONTENT_TOKEN` و`ADMIN_EMAIL` و`ADMIN_PASSCODE` عند مطالبة Render بها.
+5. أنشئ الخدمة وانتظر حالة Live.
+6. اختبر الرابط العام، ثم سجّل الدخول إلى `/admin` واختبر حفظ البيانات ورفع صورة ومشروع وإعلان.
+
+خطة Render Free قد توقف الخدمة بعد فترة من عدم الاستخدام، وقد يتأخر أول طلب بعد النوم. ملفات الموقع ومحتواه وصوره محفوظة في GitHub، ولا يعتمد المشروع على قرص Render المؤقت لحفظ المحتوى.
+
+## الفحص قبل النشر
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+GitHub Actions يشغّل الفحوصات نفسها على كل تحديث للفرع `main`.

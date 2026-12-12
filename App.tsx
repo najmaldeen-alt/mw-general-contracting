@@ -11,6 +11,7 @@ import type { PublicSiteConfig } from './src/shared/contracting.ts';
 const DEFAULT_CONFIG: PublicSiteConfig = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة',
   companyNameEn: 'MW General Contracting',
+  headOfficeAddress: '',
   phone: '',
   whatsapp: '',
   officialEmail: '',
@@ -47,7 +48,7 @@ export default function App() {
       .then((res) => res.json())
       .then((data: { config?: PublicSiteConfig }) => {
         if (data.config) {
-          setConfig(data.config);
+          setConfig({ ...DEFAULT_CONFIG, ...data.config });
         }
       })
       .catch(() => {

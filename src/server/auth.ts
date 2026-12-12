@@ -19,6 +19,11 @@ function getSigningSecret(): string {
 export function assertAuthEnvironment(): void {
   if (process.env.NODE_ENV === 'production') {
     getSigningSecret();
+    const email = process.env.ADMIN_EMAIL?.trim() || '';
+    const passcode = process.env.ADMIN_PASSCODE?.trim() || '';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || passcode.length < 16) {
+      throw new Error('ADMIN_EMAIL and an ADMIN_PASSCODE of at least 16 characters must be configured in production.');
+    }
   }
 }
 

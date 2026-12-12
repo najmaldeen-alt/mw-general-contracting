@@ -58,9 +58,14 @@ async function readFile(filePath: string): Promise<{ value: unknown; sha: string
 }
 async function writeFile(filePath: string, contentBase64: string, message: string): Promise<void> {
   const url = apiUrl(filePath);
+  const currentResponse = await githubRequest(`${url}?ref=${encodeURIComponent(branch())}`);
   let sha: string | undefined;
-  try { sha = (await readFile(filePath)).sha; }
-  catch (error) { if (!(error instanceof Error) || !error.message.includes('GITHUB_READ_FAILED_404')) throw error; }
+  if (currentResponse.status !== 404) {
+    if (!currentResponse.ok) throw new Error(`GITHUB_READ_FAILED_${currentResponse.status}`);
+    const metadata = await currentResponse.json() as { sha?: string };
+    if (!metadata.sha) throw new Error('GITHUB_FILE_SHA_MISSING');
+    sha = metadata.sha;
+  }
   const body: Record<string,string> = { message, content:contentBase64, branch:branch() };
   if (sha) body.sha = sha;
   const response = await githubRequest(url, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });

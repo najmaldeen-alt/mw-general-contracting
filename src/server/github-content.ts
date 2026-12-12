@@ -80,10 +80,10 @@ function validateCollection(kind: 'projects'|'advertisements', value: unknown): 
     for (const field of allowed) {
       const v = row[field];
       if (field === 'images' && kind === 'projects') {
-        if (!Array.isArray(v) || v.length > 8 || !v.every(x => typeof x === 'string' && /^\\/uploads\\/projects\\/[a-zA-Z0-9._-]+$/.test(x))) throw new Error('INVALID_IMAGE_PATH');
+        if (!Array.isArray(v) || v.length > 8 || !v.every(x => typeof x === 'string' && /^\/uploads\/projects\/[a-zA-Z0-9._-]+$/.test(x))) throw new Error('INVALID_IMAGE_PATH');
         result[field] = v;
       } else if (field === 'image' && kind === 'advertisements') {
-        if (typeof v !== 'string' || !/^\\/uploads\\/advertisements\\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
+        if (typeof v !== 'string' || !/^\/uploads\/advertisements\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
         result[field] = v;
       } else if (field === 'active' && kind === 'advertisements') {
         result[field] = v === true;

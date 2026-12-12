@@ -20,3 +20,5 @@ services:
         value: .data/mw_contracting.sqlite
       - key: TRUST_PROXY
         value: "1"
+      - key: GH_CONTENT_TOKEN
+        sync: false

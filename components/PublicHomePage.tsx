@@ -228,9 +228,9 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
                 </p>
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[#0B172A]">متابعة شفافة للطلبات</h3>
+                <h3 className="text-sm font-bold text-[#0B172A]">تواصل مباشر مع المؤسسة</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  توثيق كل طلب برقم مرجعي فوري وتحديث مراحل المراجعة والمعاينة والتسعير.
+                  استقبال تفاصيل المشروع مباشرة عبر واتساب والتنسيق بشأن المعاينة والتسعير.
                 </p>
               </div>
             </div>

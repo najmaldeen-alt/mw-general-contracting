@@ -14,8 +14,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { SERVICE_DETAILS, type PublicSiteConfig, type ServiceType } from '../shared/contracting.ts';
-import { buildClientWhatsAppUrl, buildTelUrl } from '../shared/validation.ts';
+import { SERVICE_DETAILS, type PublicSiteConfig, type ServiceType } from '../src/shared/contracting.ts';
+import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
 import { QuoteRequestForm } from './QuoteRequestForm.tsx';
 
 interface PublicHomePageProps {

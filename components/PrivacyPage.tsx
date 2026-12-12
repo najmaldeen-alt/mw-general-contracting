@@ -1,5 +1,5 @@
 import { ArrowRight, ShieldCheck } from 'lucide-react';
-import type { PublicSiteConfig } from '../shared/contracting.ts';
+import type { PublicSiteConfig } from '../src/shared/contracting.ts';
 
 interface PrivacyPageProps {
   config: PublicSiteConfig;

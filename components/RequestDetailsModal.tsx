@@ -6,8 +6,8 @@ import {
   type QuoteRequestRecord,
   type RequestActivityRecord,
   type RequestStatus,
-} from '../shared/contracting.ts';
-import { buildAdminWhatsAppUrl, buildTelUrl } from '../shared/validation.ts';
+} from '../src/shared/contracting.ts';
+import { buildAdminWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
 
 interface RequestDetailsModalProps {
   request: QuoteRequestRecord | null;

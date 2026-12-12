@@ -6,7 +6,7 @@ import { PrivacyPage } from './components/PrivacyPage.tsx';
 import { PublicFooter } from './components/PublicFooter.tsx';
 import { PublicHeader } from './components/PublicHeader.tsx';
 import { PublicHomePage } from './components/PublicHomePage.tsx';
-import type { PublicSiteConfig } from './shared/contracting.ts';
+import type { PublicSiteConfig } from './src/shared/contracting.ts';
 
 const DEFAULT_CONFIG: PublicSiteConfig = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة',

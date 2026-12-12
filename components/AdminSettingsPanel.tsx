@@ -1,6 +1,6 @@
 import { Download, Loader2, Save } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import type { PublicSiteConfig } from '../shared/contracting.ts';
+import type { PublicSiteConfig } from '../src/shared/contracting.ts';
 
 interface AdminSettingsPanelProps {
   token: string;

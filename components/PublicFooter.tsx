@@ -1,6 +1,6 @@
 import { MessageCircle, Phone } from 'lucide-react';
-import type { PublicSiteConfig } from '../shared/contracting.ts';
-import { buildClientWhatsAppUrl, buildTelUrl } from '../shared/validation.ts';
+import type { PublicSiteConfig } from '../src/shared/contracting.ts';
+import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
 
 interface PublicFooterProps {
   config: PublicSiteConfig;

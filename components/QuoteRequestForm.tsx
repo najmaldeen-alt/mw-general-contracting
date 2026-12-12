@@ -1,11 +1,11 @@
 import { CheckCircle2, Loader2, MessageCircle } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { PROJECT_TYPES, SERVICES, type PublicSiteConfig } from '../shared/contracting.ts';
+import { PROJECT_TYPES, SERVICES, type PublicSiteConfig } from '../src/shared/contracting.ts';
 import {
   buildClientWhatsAppUrl,
   validateQuotePayload,
   type ValidationErrors,
-} from '../shared/validation.ts';
+} from '../src/shared/validation.ts';
 
 interface QuoteRequestFormProps {
   config: PublicSiteConfig;

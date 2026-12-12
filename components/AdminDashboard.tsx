@@ -16,7 +16,7 @@ import {
   type QuoteRequestRecord,
   type RequestActivityRecord,
   type RequestStatus,
-} from '../shared/contracting.ts';
+} from '../src/shared/contracting.ts';
 import { AdminSettingsPanel } from './AdminSettingsPanel.tsx';
 import { RequestDetailsModal } from './RequestDetailsModal.tsx';
 

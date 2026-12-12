@@ -12,6 +12,7 @@ type ContentKind = keyof typeof CONTENT_FILES;
 export interface CompanyContent {
   companyName: string; companyNameEn: string; phone: string; whatsapp: string;
   officialEmail: string; headOfficeAddress: string; primaryCity: string;
+  heroImage: string; aboutImage: string;
   serviceScope: string; licenseInfo: string; warrantyPolicy: string;
 }
 const DEFAULT_COMPANY: CompanyContent = {
@@ -27,7 +28,7 @@ function normalizeCompany(value: unknown): CompanyContent {
   const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const limits: Record<keyof CompanyContent, number> = {
     companyName:120, companyNameEn:120, phone:30, whatsapp:30, officialEmail:120,
-    headOfficeAddress:240, primaryCity:80, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
+    headOfficeAddress:240, primaryCity:80, heroImage:240, aboutImage:240, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
   };
   const result = { ...DEFAULT_COMPANY };
   for (const key of Object.keys(limits) as Array<keyof CompanyContent>) {

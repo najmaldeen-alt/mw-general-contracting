@@ -23,7 +23,7 @@ import {
   updateAdminRequest,
 } from './src/server/db.ts';
 import { STATUS_LABELS } from './src/shared/contracting.ts';
-import { readCompanyContent, writeCompanyContent } from './src/server/github-content.ts';
+import { readCompanyContent, writeCompanyContent, readSiteCollections, writeSiteCollection, uploadSiteImage } from './src/server/github-content.ts';
 import { isValidStatus, sanitizeCsvCell, validateQuotePayload } from './src/shared/validation.ts';
 
 interface RateBucket {
@@ -80,7 +80,7 @@ export function createApp() {
   );
   app.disable('x-powered-by');
 
-  app.use(express.json({ limit: '64kb' }));
+  app.use(express.json({ limit: '7mb' }));
 
   const submitLimiter = createRateLimiter(12, 10 * 60 * 1000);
   const loginLimiter = createRateLimiter(15, 15 * 60 * 1000);
@@ -95,6 +95,54 @@ export function createApp() {
       res.json({ config });
     } catch {
       res.status(503).json({ error: 'تعذر تحميل بيانات المؤسسة حالياً.' });
+    }
+  });
+
+  app.get('/api/public/content', async (_req, res) => {
+    try {
+      const content = await readSiteCollections();
+      res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+      res.json(content);
+    } catch {
+      res.status(503).json({ error: 'تعذر تحميل محتوى الأعمال والإعلانات.' });
+    }
+  });
+
+  app.put('/api/admin/content/:kind', requireAdmin, async (req: AdminRequest, res) => {
+    const kind = req.params.kind;
+    if (kind !== 'projects' && kind !== 'advertisements') {
+      res.status(404).json({ error: 'قسم المحتوى غير معروف.' });
+      return;
+    }
+    try {
+      const content = await writeSiteCollection(kind, req.body ?? {});
+      res.json({ content });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const status = code === 'INVALID_CONTENT_COLLECTION' || code.startsWith('INVALID_') ? 400
+        : code === 'GITHUB_CONTENT_CONFLICT' ? 409 : code === 'GITHUB_CONTENT_TOKEN_MISSING' ? 503 : 502;
+      res.status(status).json({ error: status === 400 ? 'بيانات المحتوى أو مسارات الصور غير صالحة.' : status === 409 ? 'تغير الملف بالتزامن؛ أعد تحميله.' : 'تعذر حفظ المحتوى في GitHub.' });
+    }
+  });
+
+  app.post('/api/admin/upload/:kind', requireAdmin, async (req: AdminRequest, res) => {
+    const kind = req.params.kind;
+    if (kind !== 'company' && kind !== 'projects' && kind !== 'advertisements') {
+      res.status(404).json({ error: 'مجلد الصور غير معروف.' });
+      return;
+    }
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body.filename !== 'string' || typeof body.mimeType !== 'string' || typeof body.data !== 'string') {
+      res.status(400).json({ error: 'بيانات الصورة غير مكتملة.' });
+      return;
+    }
+    try {
+      const imagePath = await uploadSiteImage(kind, body.filename, body.mimeType, body.data);
+      res.status(201).json({ path: imagePath });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      const status = code === 'IMAGE_TOO_LARGE' ? 413 : code === 'INVALID_IMAGE' ? 400 : code === 'GITHUB_CONTENT_TOKEN_MISSING' ? 503 : 502;
+      res.status(status).json({ error: status === 413 ? 'حجم الصورة يتجاوز 5 ميجابايت.' : status === 400 ? 'صيغة الصورة أو اسمها غير صالح.' : 'تعذر رفع الصورة إلى GitHub.' });
     }
   });
 

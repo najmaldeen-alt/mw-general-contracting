@@ -114,6 +114,7 @@ export const PROJECT_TYPES = [
 export interface PublicSiteConfig {
   companyName: string;
   companyNameEn: string;
+  headOfficeAddress: string;
   phone: string;
   whatsapp: string;
   officialEmail: string;

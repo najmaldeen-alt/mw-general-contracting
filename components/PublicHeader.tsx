@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: '#hero', label: 'الرئيسية' },
   { href: '#about', label: 'من نحن' },
   { href: '#services', label: 'الخدمات' },
+  { href: '#projects', label: 'أعمالنا' },
   { href: '#warranty', label: 'الضمان' },
   { href: '/privacy', label: 'سياسة الخصوصية', isRoute: true },
 ];

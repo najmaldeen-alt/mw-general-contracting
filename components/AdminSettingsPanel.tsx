@@ -1,4 +1,4 @@
-import { Download, Loader2, Save, ImagePlus } from 'lucide-react';
+import { Loader2, Save, ImagePlus, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PublicSiteConfig } from '../src/shared/contracting.ts';
 
@@ -18,13 +18,8 @@ export function AdminSettingsPanel({
   const [form, setForm] = useState<PublicSiteConfig>(config);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [downloadingBackup, setDownloadingBackup] = useState(false);
   const [uploadingImage, setUploadingImage] = useState<string | null>(null);
 
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [pwdSaving, setPwdSaving] = useState(false);
-  const [pwdMessage, setPwdMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -117,37 +112,6 @@ export function AdminSettingsPanel({
     }
   };
 
-  const handleChangePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    setPwdSaving(true);
-    setPwdMessage(null);
-    try {
-      const res = await fetch('/api/admin/change-password', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ currentPassword, newPassword }),
-      });
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      const data = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !data.ok) {
-        setPwdMessage({ type: 'err', text: data.error ?? 'تعذر تحديث كلمة المرور.' });
-        return;
-      }
-      setCurrentPassword('');
-      setNewPassword('');
-      setPwdMessage({ type: 'ok', text: 'تم تحديث كلمة المرور بنجاح.' });
-    } catch {
-      setPwdMessage({ type: 'err', text: 'تعذر الاتصال بالخادم.' });
-    } finally {
-      setPwdSaving(false);
-    }
-  };
 
   return (
     <div className="space-y-8">
@@ -321,80 +285,18 @@ export function AdminSettingsPanel({
         </div>
       </form>
 
-      {/* Backup & Recovery + Password Change */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-6">
-          <h3 className="text-base font-bold text-[#0B172A]">النسخ الاحتياطي واستعادة البيانات</h3>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            يمكنك إدارة محتوى الموقع والصور من قسم «المحتوى والصور». لا يخزن الموقع بيانات طلبات العملاء؛ يرسلها الزائر مباشرة عبر واتساب.
-          </p>
-          <button
-            type="button"
-            disabled={downloadingBackup}
-            onClick={handleDownloadBackup}
-            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-          >
-            {downloadingBackup ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Download className="h-4 w-4 text-[#B1862C]" aria-hidden="true" />
-            )}
-            <span>تنزيل نسخة إعدادات النظام (JSON)</span>
-          </button>
-        </div>
-
-        <form onSubmit={handleChangePassword} className="rounded-xl border border-slate-200 bg-white p-6">
-          <h3 className="text-base font-bold text-[#0B172A]">أمان حساب المشرف</h3>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">في الاستضافة، بيانات دخول المشرف تُدار من متغيرات البيئة في Render، ولا تُحفظ في قاعدة بيانات مؤقتة.</p>
-          {pwdMessage && (
-            <p
-              className={`mt-3 rounded-lg px-3 py-2 text-xs font-medium ${
-                pwdMessage.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
-              }`}
-            >
-              {pwdMessage.text}
+      <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <div className="flex items-start gap-3">
+          <ShieldCheck className="mt-0.5 h-5 w-5 text-emerald-700" aria-hidden="true"/>
+          <div>
+            <h3 className="text-base font-bold text-[#0B172A]">حماية حساب المشرف</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">
+              بيانات دخول المشرف محفوظة في إعدادات Render السرية، وليست في قاعدة بيانات الموقع. لتغيير كلمة المرور، حدّث قيمة ADMIN_PASSCODE من إعدادات الخدمة في Render ثم أعد النشر.
             </p>
-          )}
-          <div className="mt-4 space-y-3">
-            <div>
-              <label htmlFor="pwd-current" className="mb-1 block text-xs font-semibold text-slate-700">
-                كلمة المرور الحالية
-              </label>
-              <input
-                id="pwd-current"
-                type="password"
-                dir="ltr"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-left text-sm"
-              />
-            </div>
-            <div>
-              <label htmlFor="pwd-new" className="mb-1 block text-xs font-semibold text-slate-700">
-                كلمة المرور الجديدة (8 أحرف على الأقل)
-              </label>
-              <input
-                id="pwd-new"
-                type="password"
-                dir="ltr"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-left text-sm"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={pwdSaving}
-              className="inline-flex min-h-[40px] items-center rounded-lg bg-[#0B172A] px-4 py-2 text-xs font-bold text-white hover:bg-[#132540]"
-            >
-              {pwdSaving ? 'جاري التحديث...' : 'تغيير كلمة المرور'}
-            </button>
+            <p className="mt-2 text-xs text-slate-500">لا تُدخل كلمة المرور أو مفاتيح GitHub في هذه الصفحة أو في ملفات المشروع.</p>
           </div>
-        </form>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

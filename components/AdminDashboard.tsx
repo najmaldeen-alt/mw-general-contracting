@@ -254,13 +254,13 @@ export function AdminDashboard({
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-6">
             <span className="text-base font-bold text-white whitespace-nowrap">
-              لوحة إدارة الطلبات · MW
+              لوحة إدارة الموقع · MW
             </span>
             <nav aria-label="أقسام لوحة المشرف" className="flex items-center gap-1 rounded-lg bg-slate-900/80 p-1">
               <button
                 type="button"
                 onClick={() => setActiveTab('requests')}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className="hidden `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                   activeTab === 'requests'
                     ? 'bg-[#C89B3C] text-[#0B172A]'
                     : 'text-slate-300 hover:text-white'

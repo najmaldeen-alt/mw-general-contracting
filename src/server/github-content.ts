@@ -117,6 +117,18 @@ export async function writeCompanyContent(value: unknown): Promise<CompanyConten
   return next;
 }
 export async function readSiteCollections(): Promise<{projects: unknown[]; advertisements: unknown[]}> {
+  if (!token()) {
+    const readLocal = (filePath: string, key: 'projects'|'advertisements') => {
+      const fullPath = path.resolve(process.cwd(), filePath);
+      if (!fs.existsSync(fullPath)) return [];
+      const value = JSON.parse(fs.readFileSync(fullPath,'utf8')) as Record<string, unknown>;
+      return Array.isArray(value[key]) ? value[key] as unknown[] : [];
+    };
+    return {
+      projects: readLocal(CONTENT_FILES.projects,'projects'),
+      advertisements: readLocal(CONTENT_FILES.advertisements,'advertisements'),
+    };
+  }
   const [projects, advertisements] = await Promise.all([readFile(CONTENT_FILES.projects),readFile(CONTENT_FILES.advertisements)]);
   return {
     projects: Array.isArray((projects.value as any)?.projects) ? (projects.value as any).projects : [],

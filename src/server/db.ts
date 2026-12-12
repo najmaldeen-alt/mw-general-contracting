@@ -107,138 +107,9 @@ export function getDb(): DatabaseSync {
     ) VALUES (1, ?, ?, '', '', '', '', '', '', '', ?)`,
   ).run('مؤسسة إم دبليو للمقاولات العامة', 'MW General Contracting', now);
 
-  seedDemoRequestsIfEmpty(db);
-
   dbInstance = db;
   activeDbPath = targetPath;
   return db;
-}
-
-function seedDemoRequestsIfEmpty(db: DatabaseSync): void {
-  const countRow = db.prepare('SELECT COUNT(*) AS count FROM quote_requests').get() as { count: number };
-  if (countRow.count > 0) {
-    return;
-  }
-
-  const baseTime = Date.now();
-  const samples: Array<{
-    requestNumber: string;
-    fullName: string;
-    phone: string;
-    service: string;
-    city: string;
-    district: string;
-    projectType: string;
-    details: string;
-    status: RequestStatus;
-    adminNotes: string | null;
-    offsetHours: number;
-  }> = [
-    {
-      requestNumber: 'MW-7F4A92C1',
-      fullName: 'شركة الروابي للتطوير العقاري',
-      phone: '+966500000101',
-      service: 'المقاولات العامة والبناء المتكامل',
-      city: 'الرياض',
-      district: 'حي الملقا',
-      projectType: 'تجاري',
-      details: 'طلب تسعير لمشروع مبنى مكتبي بمساحة أرض 1200 متر مربع وفق المخططات المعتمدة.',
-      status: 'new',
-      adminNotes: null,
-      offsetHours: 2,
-    },
-    {
-      requestNumber: 'MW-3E8D14B6',
-      fullName: 'مؤسسة المدار اللوجستية',
-      phone: '+966500000102',
-      service: 'الهياكل المعدنية والمستودعات',
-      city: 'جدة',
-      district: 'المنطقة الصناعية الثالثة',
-      projectType: 'صناعي / مستودعات',
-      details: 'إنشاء مستودع تخزين مبرد بمساحة 2400 متر مربع مع أعمال الأرضيات الإيبوكسية.',
-      status: 'inspection_pending',
-      adminNotes: 'تم تحديد موعد زيارة الموقع الأولية مع المهندس المشرف.',
-      offsetHours: 26,
-    },
-    {
-      requestNumber: 'MW-9C21E5A0',
-      fullName: 'الأستاذ عبدالإله السبيعي',
-      phone: '+966500000103',
-      service: 'التشطيبات الداخلية والخارجية',
-      city: 'الدمام',
-      district: 'حي الشاطئ',
-      projectType: 'سكني',
-      details: 'تشطيب فيلا سكنية دورين وملحق، واجهات حجر وأعمال جبس وتكييف مخفي.',
-      status: 'in_progress',
-      adminNotes: 'تم اعتماد العرض الفني والمالي والبدء في مرحلة التأسيس.',
-      offsetHours: 74,
-    },
-  ];
-
-  const insertRequest = db.prepare(`
-    INSERT INTO quote_requests (
-      id, request_number, full_name, phone, service, city, district,
-      project_type, details, status, admin_notes, source, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'website', ?, ?)
-  `);
-
-  const insertActivity = db.prepare(`
-    INSERT INTO request_activity (
-      id, request_id, request_number, actor_email, action_type,
-      previous_status, new_status, notes, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
-
-  db.exec('BEGIN');
-  try {
-    for (const item of samples) {
-      const id = crypto.randomUUID();
-      const createdAt = new Date(baseTime - item.offsetHours * 3600 * 1000).toISOString();
-      insertRequest.run(
-        id,
-        item.requestNumber,
-        item.fullName,
-        item.phone,
-        item.service,
-        item.city,
-        item.district,
-        item.projectType,
-        item.details,
-        item.status,
-        item.adminNotes,
-        createdAt,
-        createdAt,
-      );
-      insertActivity.run(
-        crypto.randomUUID(),
-        id,
-        item.requestNumber,
-        'system@website',
-        'request_created',
-        null,
-        'new',
-        'استلام الطلب عبر نموذج الموقع',
-        createdAt,
-      );
-      if (item.status !== 'new') {
-        insertActivity.run(
-          crypto.randomUUID(),
-          id,
-          item.requestNumber,
-          'admin@mwcontracting.sa',
-          'status_updated',
-          'new',
-          item.status,
-          item.adminNotes,
-          new Date(baseTime - (item.offsetHours - 4) * 3600 * 1000).toISOString(),
-        );
-      }
-    }
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
 }
 
 export function generateUniqueRequestNumber(db: DatabaseSync): string {
@@ -622,6 +493,7 @@ export function createJsonBackupSnapshot(): {
   siteSettings: PublicSiteConfig;
   quoteRequests: QuoteRequestRecord[];
   requestActivity: RequestActivityRecord[];
+  idempotencyKeys: Array<{ idempotency_key: string; request_number: string; created_at: string }>;
 } {
   const db = getDb();
   const quoteRequests = db
@@ -630,6 +502,9 @@ export function createJsonBackupSnapshot(): {
   const requestActivity = db
     .prepare('SELECT * FROM request_activity ORDER BY created_at DESC')
     .all() as unknown as RequestActivityRecord[];
+  const idempotencyKeys = db
+    .prepare('SELECT idempotency_key, request_number, created_at FROM idempotency_keys ORDER BY created_at DESC')
+    .all() as Array<{ idempotency_key: string; request_number: string; created_at: string }>;
 
   return {
     exportedAt: new Date().toISOString(),
@@ -637,5 +512,6 @@ export function createJsonBackupSnapshot(): {
     siteSettings: getPublicSiteConfig(),
     quoteRequests,
     requestActivity,
+    idempotencyKeys,
   };
 }

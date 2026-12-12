@@ -6,7 +6,29 @@ import { getDb } from './db.ts';
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSigningSecret(): string {
-  return process.env.SESSION_SECRET?.trim() || EPHEMERAL_SECRET;
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || Buffer.byteLength(configured, 'utf8') < 32) {
+      throw new Error('SESSION_SECRET must be configured with at least 32 bytes in production.');
+    }
+    return configured;
+  }
+  return configured || EPHEMERAL_SECRET;
+}
+
+export function assertAuthEnvironment(): void {
+  if (process.env.NODE_ENV === 'production') {
+    getSigningSecret();
+  }
+}
+
+export function verifyInitialAdminSetupToken(token: string): boolean {
+  const expected = process.env.ADMIN_SETUP_TOKEN?.trim() || '';
+  if (expected.length < 32 || !token) return false;
+  const expectedBuffer = Buffer.from(expected, 'utf8');
+  const suppliedBuffer = Buffer.from(token, 'utf8');
+  return expectedBuffer.length === suppliedBuffer.length &&
+    crypto.timingSafeEqual(expectedBuffer, suppliedBuffer);
 }
 
 export interface AdminTokenPayload {

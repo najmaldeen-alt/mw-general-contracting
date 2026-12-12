@@ -10,6 +10,7 @@ import { SERVICES } from '../shared/contracting.ts';
 async function startTestServer() {
   const tempDb = path.join(os.tmpdir(), `mw-test-${Date.now()}-${Math.random().toString(36).slice(2)}.sqlite`);
   process.env.MW_DB_PATH = tempDb;
+  process.env.SESSION_SECRET = 'test-session-secret-with-at-least-32-bytes';
   const app = createApp();
   const server = http.createServer(app);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()));
@@ -22,6 +23,7 @@ async function startTestServer() {
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       delete process.env.MW_DB_PATH;
+      delete process.env.SESSION_SECRET;
       for (const suffix of ['', '-wal', '-shm']) {
         fs.rmSync(`${tempDb}${suffix}`, { force: true });
       }
@@ -32,6 +34,46 @@ async function startTestServer() {
 test('API security, idempotency, admin RBAC, activity log, and CSV export', async () => {
   const srv = await startTestServer();
   try {
+    // 0. Initial admin setup is closed without a deployment secret and protected when enabled.
+    delete process.env.ADMIN_SETUP_TOKEN;
+    const closedSetup = await fetch(`${srv.baseUrl}/api/admin/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@mwcontracting.sa', password: 'StrongPass!2026' }),
+    });
+    assert.equal(closedSetup.status, 503);
+
+    process.env.ADMIN_SETUP_TOKEN = 'test-admin-setup-token-with-at-least-32-characters';
+    const rejectedSetup = await fetch(`${srv.baseUrl}/api/admin/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'owner@mwcontracting.sa', password: 'StrongPass!2026', setupToken: 'wrong-token' }),
+    });
+    assert.equal(rejectedSetup.status, 403);
+
+    const firstAdminSetup = await fetch(`${srv.baseUrl}/api/admin/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'owner@mwcontracting.sa',
+        password: 'StrongPass!2026',
+        setupToken: process.env.ADMIN_SETUP_TOKEN,
+      }),
+    });
+    assert.equal(firstAdminSetup.status, 201);
+
+    const repeatedSetup = await fetch(`${srv.baseUrl}/api/admin/setup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'second@mwcontracting.sa',
+        password: 'StrongPass!2026',
+        setupToken: process.env.ADMIN_SETUP_TOKEN,
+      }),
+    });
+    assert.equal(repeatedSetup.status, 409);
+    delete process.env.ADMIN_SETUP_TOKEN;
+
     // 1. Visitor cannot read admin requests without auth
     const unauthRes = await fetch(`${srv.baseUrl}/api/admin/requests`);
     assert.equal(unauthRes.status, 401);
@@ -156,6 +198,7 @@ test('API security, idempotency, admin RBAC, activity log, and CSV export', asyn
   } finally {
     delete process.env.ADMIN_EMAIL;
     delete process.env.ADMIN_PASSCODE;
+    delete process.env.ADMIN_SETUP_TOKEN;
     await srv.close();
   }
 });

@@ -3,12 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import {
+  assertAuthEnvironment,
   authenticateAdmin,
   claimInitialAdmin,
   getAuthStatus,
   requireAdmin,
   signAdminToken,
   updateAdminPassword,
+  verifyInitialAdminSetupToken,
   type AdminRequest,
 } from './src/server/auth.ts';
 import {
@@ -58,10 +60,8 @@ function createRateLimiter(maxRequests: number, windowMs: number) {
 }
 
 function getClientIp(req: express.Request): string {
-  const fwd = req.headers['x-forwarded-for'];
-  if (typeof fwd === 'string' && fwd.trim()) {
-    return fwd.split(',')[0]!.trim();
-  }
+  // Express derives req.ip using the configured trusted-proxy chain.
+  // Never trust a client-supplied X-Forwarded-For value directly.
   return req.ip || req.socket.remoteAddress || 'unknown';
 }
 
@@ -70,13 +70,22 @@ export function createApp() {
   getDb();
 
   const app = express();
-  app.set('trust proxy', 1);
+  const trustProxySetting = process.env.TRUST_PROXY?.trim();
+  app.set(
+    'trust proxy',
+    trustProxySetting === 'false'
+      ? false
+      : trustProxySetting && /^\\d+$/.test(trustProxySetting)
+        ? Number(trustProxySetting)
+        : 1,
+  );
   app.disable('x-powered-by');
 
   app.use(express.json({ limit: '64kb' }));
 
   const submitLimiter = createRateLimiter(12, 10 * 60 * 1000);
   const loginLimiter = createRateLimiter(15, 15 * 60 * 1000);
+  const setupLimiter = createRateLimiter(5, 60 * 60 * 1000);
 
   // Public site configuration (never leaks admin emails or secrets)
   app.get('/api/public/config', (_req, res) => {
@@ -167,11 +176,28 @@ export function createApp() {
     }
   });
 
-  // One-time initial admin claim (disabled automatically once claimed or when ADMIN_PASSCODE env is set)
+  // One-time initial admin claim requires a private, high-entropy deployment secret.
   app.post('/api/admin/setup', (req, res) => {
+    const rate = setupLimiter(getClientIp(req));
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({ error: 'تم تجاوز محاولات إعداد المشرف. يرجى المحاولة لاحقاً.' });
+      return;
+    }
+
     const body = (req.body ?? {}) as Record<string, unknown>;
     const email = typeof body.email === 'string' ? body.email : '';
     const password = typeof body.password === 'string' ? body.password : '';
+    const setupToken = typeof body.setupToken === 'string' ? body.setupToken : '';
+
+    if (!process.env.ADMIN_SETUP_TOKEN || process.env.ADMIN_SETUP_TOKEN.trim().length < 32) {
+      res.status(503).json({ error: 'إعداد المشرف الأول مغلق. يجب على مالك الموقع ضبط ADMIN_SETUP_TOKEN في إعدادات الاستضافة أولاً.' });
+      return;
+    }
+    if (!verifyInitialAdminSetupToken(setupToken)) {
+      res.status(403).json({ error: 'رمز تهيئة المشرف غير صحيح.' });
+      return;
+    }
 
     try {
       const admin = claimInitialAdmin(email, password);
@@ -415,6 +441,8 @@ export function createApp() {
 }
 
 async function startServer() {
+  // Fail fast instead of issuing admin sessions signed with an ephemeral key.
+  assertAuthEnvironment();
   const app = createApp();
   const isProd = process.env.NODE_ENV === 'production';
 

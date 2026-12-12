@@ -18,6 +18,7 @@ export function AdminAuthScreen({
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [setupToken, setSetupToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(initialNotice ?? null);
 
@@ -55,7 +56,7 @@ export function AdminAuthScreen({
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, setupToken }),
       });
       const data = (await res.json()) as {
         token?: string;
@@ -185,6 +186,26 @@ export function AdminAuthScreen({
                 <p className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed text-amber-900">
                   لم يتم تعيين حساب مشرف بعد. أنشئ بريد المشرف وكلمة المرور الآن لقفل الحساب وتأمين لوحة الإدارة.
                 </p>
+              )}
+
+              {setupRequired && (
+                <div>
+                  <label htmlFor="admin-setup-token" className="mb-1.5 block text-sm font-semibold text-slate-800">
+                    رمز تهيئة المشرف
+                  </label>
+                  <input
+                    id="admin-setup-token"
+                    type="password"
+                    dir="ltr"
+                    required
+                    autoComplete="off"
+                    value={setupToken}
+                    onChange={(e) => setSetupToken(e.target.value)}
+                    placeholder="أدخل ADMIN_SETUP_TOKEN"
+                    className="w-full rounded-lg border border-slate-300 px-3.5 py-2.5 text-left text-sm text-slate-900 focus:border-[#0B172A] focus:outline-2 focus:outline-[#C89B3C]"
+                  />
+                  <p className="mt-1 text-xs text-slate-500">يُنشئ مالك الموقع هذا الرمز في إعدادات الاستضافة، ولا يُعرض للزوار.</p>
+                </div>
               )}
 
               <div>

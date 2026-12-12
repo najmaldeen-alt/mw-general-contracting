@@ -14,11 +14,13 @@ services:
         value: 22.14.0
       - key: SESSION_SECRET
         generateValue: true
-      - key: ADMIN_SETUP_TOKEN
-        generateValue: true
       - key: MW_DB_PATH
         value: .data/mw_contracting.sqlite
       - key: TRUST_PROXY
         value: "1"
       - key: GH_CONTENT_TOKEN
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSCODE
         sync: false

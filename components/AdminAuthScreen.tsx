@@ -56,7 +56,7 @@ export function AdminAuthScreen({
       const res = await fetch('/api/admin/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, setupToken }),
+        body: JSON.stringify({ email, password }),
       });
       const data = (await res.json()) as {
         token?: string;
@@ -95,7 +95,7 @@ export function AdminAuthScreen({
       const res = await fetch('/api/admin/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, setupToken }),
       });
       const data = (await res.json()) as {
         token?: string;

@@ -1,4 +1,4 @@
-import { Download, Loader2, Save } from 'lucide-react';
+import { Download, Loader2, Save, ImagePlus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PublicSiteConfig } from '../src/shared/contracting.ts';
 
@@ -19,6 +19,7 @@ export function AdminSettingsPanel({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [downloadingBackup, setDownloadingBackup] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState<string | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -57,6 +58,37 @@ export function AdminSettingsPanel({
       setMessage({ type: 'err', text: 'تعذر الاتصال بالخادم.' });
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleCompanyImageUpload = async (field: 'heroImage' | 'aboutImage', file: File) => {
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setMessage({ type: 'err', text: 'اختر صورة JPG أو PNG أو WEBP بحجم لا يتجاوز 5 ميجابايت.' });
+      return;
+    }
+    setUploadingImage(field);
+    try {
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('تعذرت قراءة الصورة.'));
+        reader.readAsDataURL(file);
+      });
+      const filename = field + '-' + Date.now();
+      const response = await fetch('/api/admin/upload/company', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ filename, mimeType: file.type, data }),
+      });
+      if (response.status === 401) { onUnauthorized(); return; }
+      const result = await response.json() as { path?: string; error?: string };
+      if (!response.ok || !result.path) throw new Error(result.error || 'تعذر رفع الصورة.');
+      setForm((prev) => ({ ...prev, [field]: result.path }));
+      setMessage({ type: 'ok', text: 'تم رفع الصورة. اضغط «حفظ إعدادات المؤسسة» لتفعيلها بالموقع.' });
+    } catch (error) {
+      setMessage({ type: 'err', text: error instanceof Error ? error.message : 'تعذر رفع الصورة.' });
+    } finally {
+      setUploadingImage(null);
     }
   };
 
@@ -244,6 +276,24 @@ export function AdminSettingsPanel({
             />
           </div>
 
+          <div className="sm:col-span-2 grid gap-4 md:grid-cols-2">
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="mb-2 text-xs font-semibold text-slate-700">الصورة الرئيسية للموقع</p>
+              {form.heroImage && <img src={form.heroImage} alt="معاينة الصورة الرئيسية" className="mb-2 h-32 w-full rounded object-cover"/>}
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+                <ImagePlus size={15}/>{uploadingImage==='heroImage'?'جاري الرفع...':'اختيار صورة رئيسية'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={Boolean(uploadingImage)} onChange={e=>{const file=e.target.files?.[0];if(file)void handleCompanyImageUpload('heroImage',file);e.target.value='';}}/>
+              </label>
+            </div>
+            <div className="rounded-lg border border-slate-200 p-3">
+              <p className="mb-2 text-xs font-semibold text-slate-700">صورة قسم من نحن</p>
+              {form.aboutImage && <img src={form.aboutImage} alt="معاينة صورة من نحن" className="mb-2 h-32 w-full rounded object-cover"/>}
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold">
+                <ImagePlus size={15}/>{uploadingImage==='aboutImage'?'جاري الرفع...':'اختيار صورة من نحن'}
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={Boolean(uploadingImage)} onChange={e=>{const file=e.target.files?.[0];if(file)void handleCompanyImageUpload('aboutImage',file);e.target.value='';}}/>
+              </label>
+            </div>
+          </div>
           <div className="sm:col-span-2">
             <label htmlFor="set-warranty" className="mb-1.5 block text-xs font-semibold text-slate-700">
               نص سياسة الضمان المعتمدة (المدة والشروط والاستثناءات)

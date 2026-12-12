@@ -13,7 +13,7 @@ import {
   Wrench,
   Zap,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { SERVICE_DETAILS, type PublicSiteConfig, type ServiceType } from '../src/shared/contracting.ts';
 import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
 import { QuoteRequestForm } from './QuoteRequestForm.tsx';
@@ -76,6 +76,8 @@ function ResilientImage({
 
 export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProps) {
   const [selectedService, setSelectedService] = useState<string>('');
+  const [siteContent, setSiteContent] = useState<{projects: Array<{id:string;title:string;location?:string;date?:string;description?:string;images?:string[]}>; advertisements: Array<{id:string;title:string;description?:string;image:string;startDate?:string;endDate?:string;active:boolean}>}>({projects:[],advertisements:[]});
+  useEffect(() => { fetch('/api/public/content').then(r => r.ok ? r.json() : Promise.reject()).then(data => setSiteContent({projects:Array.isArray(data.projects)?data.projects:[],advertisements:Array.isArray(data.advertisements)?data.advertisements:[]})).catch(() => undefined); }, []);
 
   const whatsappUrl = buildClientWhatsAppUrl(config.whatsapp, {
     service: selectedService || undefined,
@@ -320,6 +322,40 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
         </div>
       </section>
 
+      {siteContent.advertisements.some(ad => ad.active && (!ad.startDate || ad.startDate <= new Date().toISOString().slice(0,10)) && (!ad.endDate || ad.endDate >= new Date().toISOString().slice(0,10))) && (
+        <section aria-label="إعلانات المؤسسة" className="bg-[#0B172A] py-8 text-white">
+          <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:px-6 lg:px-8 md:grid-cols-2">
+            {siteContent.advertisements.filter(ad => ad.active && (!ad.startDate || ad.startDate <= new Date().toISOString().slice(0,10)) && (!ad.endDate || ad.endDate >= new Date().toISOString().slice(0,10))).map(ad => (
+              <article key={ad.id} className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-900/60 p-4 sm:flex-row">
+                {ad.image && <img src={ad.image} alt={ad.title} loading="lazy" className="h-36 w-full rounded-lg object-cover sm:w-44"/>}
+                <div><h2 className="text-lg font-bold text-[#E2BC63]">{ad.title}</h2><p className="mt-2 text-sm leading-relaxed text-slate-200">{ad.description}</p></div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {siteContent.projects.length > 0 && (
+        <section id="projects" className="bg-white py-16 lg:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <p className="text-sm font-semibold text-[#B1862C]">نماذج من أعمالنا</p>
+            <h2 className="mt-2 text-2xl font-bold text-[#0B172A] sm:text-3xl">آخر أعمالنا</h2>
+            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {siteContent.projects.map(project => (
+                <article key={project.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                  {project.images?.[0] && <img src={project.images[0]} alt={project.title} loading="lazy" className="h-52 w-full object-cover"/>}
+                  <div className="p-5"><h3 className="font-bold text-[#0B172A]">{project.title}</h3>
+                    {(project.location || project.date) && <p className="mt-1 text-xs text-slate-500">{[project.location,project.date].filter(Boolean).join(' · ')}</p>}
+                    {project.description && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">{project.description}</p>}
+                    {project.images && project.images.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">{project.images.slice(1).map((src,i)=><img key={src+i} src={src} alt={project.title} loading="lazy" className="h-20 w-full rounded object-cover"/>)}</div>}
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* 4. Warranty & Commitment Section */}
       <section id="warranty" className="border-y border-slate-200 bg-white py-16 lg:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -366,8 +402,7 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
                 أرسل تفاصيل مشروعك للمراجعة والتسعير
               </h2>
               <p className="mt-4 text-sm leading-relaxed text-slate-600">
-                بعد إرسال النموذج يتم حفظ طلبك مباشرة في قاعدة البيانات وتزويدك برقم مرجعي فوري لمتابعته من قبل
-                فريق المؤسسة.
+                تُجهّز بيانات الطلب في رسالة واتساب لتُرسل مباشرة إلى المؤسسة. لا يحتفظ الموقع ببيانات العملاء أو ينشئ سجلاً لطلباتهم.
               </p>
 
               <div className="mt-8 space-y-4 rounded-xl border border-slate-200 bg-white p-6">

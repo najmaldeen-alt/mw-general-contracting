@@ -87,32 +87,6 @@ export function AdminSettingsPanel({
     }
   };
 
-  const handleDownloadBackup = async () => {
-    setDownloadingBackup(true);
-    try {
-      const res = await fetch('/api/admin/backup', {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-      if (!res.ok) return;
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `mw-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    } finally {
-      setDownloadingBackup(false);
-    }
-  };
-
-
   return (
     <div className="space-y-8">
       {/* Institution Contact & Policy Settings */}

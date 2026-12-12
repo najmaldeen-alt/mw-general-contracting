@@ -12,6 +12,8 @@ const DEFAULT_CONFIG: PublicSiteConfig = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة',
   companyNameEn: 'MW General Contracting',
   headOfficeAddress: '',
+  heroImage: '',
+  aboutImage: '',
   phone: '',
   whatsapp: '',
   officialEmail: '',

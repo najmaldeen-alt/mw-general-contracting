@@ -115,6 +115,8 @@ export interface PublicSiteConfig {
   companyName: string;
   companyNameEn: string;
   headOfficeAddress?: string;
+  heroImage?: string;
+  aboutImage?: string;
   phone: string;
   whatsapp: string;
   officialEmail: string;

@@ -261,10 +261,6 @@ export function AdminDashboard({
                 type="button"
                 onClick={() => setActiveTab('requests')}
                 className="hidden"
-                  activeTab === 'requests'
-                    ? 'bg-[#C89B3C] text-[#0B172A]'
-                    : 'text-slate-300 hover:text-white'
-                }`}
               >
                 <TableProperties className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>الطلبات</span>

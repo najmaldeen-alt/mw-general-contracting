@@ -2,122 +2,135 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DEFAULT_REPOSITORY = 'najmaldeen-alt/mw-general-contracting';
-const CONTENT_PATH = 'content/company.json';
+const CONTENT_FILES = {
+  company: 'content/company.json',
+  projects: 'content/projects.json',
+  advertisements: 'content/advertisements.json',
+} as const;
+type ContentKind = keyof typeof CONTENT_FILES;
 
 export interface CompanyContent {
-  companyName: string;
-  companyNameEn: string;
-  phone: string;
-  whatsapp: string;
-  officialEmail: string;
-  headOfficeAddress: string;
-  primaryCity: string;
-  serviceScope: string;
-  licenseInfo: string;
-  warrantyPolicy: string;
+  companyName: string; companyNameEn: string; phone: string; whatsapp: string;
+  officialEmail: string; headOfficeAddress: string; primaryCity: string;
+  serviceScope: string; licenseInfo: string; warrantyPolicy: string;
 }
-
 const DEFAULT_COMPANY: CompanyContent = {
-  companyName: 'مؤسسة إم دبليو للمقاولات العامة',
-  companyNameEn: 'MW General Contracting',
-  phone: '',
-  whatsapp: '',
-  officialEmail: '',
-  headOfficeAddress: '',
-  primaryCity: '',
-  serviceScope: '',
-  licenseInfo: '',
-  warrantyPolicy: '',
+  companyName: 'مؤسسة إم دبليو للمقاولات العامة', companyNameEn: 'MW General Contracting',
+  phone: '', whatsapp: '', officialEmail: '', headOfficeAddress: '', primaryCity: '',
+  serviceScope: '', licenseInfo: '', warrantyPolicy: '',
 };
-
-function repository(): string {
-  return process.env.GITHUB_CONTENT_REPOSITORY?.trim() || DEFAULT_REPOSITORY;
-}
-
-function branch(): string {
-  return process.env.GITHUB_CONTENT_BRANCH?.trim() || 'main';
-}
-
-function token(): string {
-  return process.env.GH_CONTENT_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim() || '';
-}
+function repository(): string { return process.env.GITHUB_CONTENT_REPOSITORY?.trim() || DEFAULT_REPOSITORY; }
+function branch(): string { return process.env.GITHUB_CONTENT_BRANCH?.trim() || 'main'; }
+function token(): string { return process.env.GH_CONTENT_TOKEN?.trim() || process.env.GITHUB_TOKEN?.trim() || ''; }
 
 function normalizeCompany(value: unknown): CompanyContent {
   const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const limits: Record<keyof CompanyContent, number> = {
-    companyName: 120, companyNameEn: 120, phone: 30, whatsapp: 30,
-    officialEmail: 120, headOfficeAddress: 240, primaryCity: 80,
-    serviceScope: 200, licenseInfo: 300, warrantyPolicy: 2000,
+    companyName:120, companyNameEn:120, phone:30, whatsapp:30, officialEmail:120,
+    headOfficeAddress:240, primaryCity:80, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
   };
   const result = { ...DEFAULT_COMPANY };
   for (const key of Object.keys(limits) as Array<keyof CompanyContent>) {
-    const raw = input[key];
-    if (typeof raw === 'string') {
-      result[key] = raw.trim().slice(0, limits[key]);
-    }
+    if (typeof input[key] === 'string') result[key] = (input[key] as string).trim().slice(0, limits[key]);
   }
   if (!result.companyName) result.companyName = DEFAULT_COMPANY.companyName;
   if (!result.companyNameEn) result.companyNameEn = DEFAULT_COMPANY.companyNameEn;
   return result;
 }
-
 async function githubRequest(url: string, init: RequestInit = {}): Promise<Response> {
   const accessToken = token();
   if (!accessToken) throw new Error('GITHUB_CONTENT_TOKEN_MISSING');
-  return fetch(url, {
-    ...init,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${accessToken}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      ...(init.headers || {}),
-    },
-  });
+  return fetch(url, { ...init, headers: {
+    Accept:'application/vnd.github+json', Authorization:`Bearer ${accessToken}`,
+    'X-GitHub-Api-Version':'2022-11-28', ...(init.headers || {}),
+  }});
 }
-
-export async function readCompanyContent(): Promise<CompanyContent> {
-  const localPath = path.resolve(process.cwd(), CONTENT_PATH);
-  try {
-    const response = await githubRequest(
-      `https://api.github.com/repos/${repository()}/contents/${CONTENT_PATH}?ref=${encodeURIComponent(branch())}`,
-    );
-    if (!response.ok) throw new Error(`GITHUB_READ_FAILED_${response.status}`);
-    const file = await response.json() as { content?: string; encoding?: string };
-    if (file.encoding !== 'base64' || typeof file.content !== 'string') {
-      throw new Error('GITHUB_CONTENT_INVALID');
+function apiUrl(filePath: string): string {
+  return `https://api.github.com/repos/${repository()}/contents/${filePath.split('/').map(encodeURIComponent).join('/')}`;
+}
+async function readFile(filePath: string): Promise<{ value: unknown; sha: string }> {
+  const response = await githubRequest(`${apiUrl(filePath)}?ref=${encodeURIComponent(branch())}`);
+  if (!response.ok) throw new Error(`GITHUB_READ_FAILED_${response.status}`);
+  const file = await response.json() as {content?:string;encoding?:string;sha?:string};
+  if (file.encoding !== 'base64' || !file.content || !file.sha) throw new Error('GITHUB_CONTENT_INVALID');
+  return { value: JSON.parse(Buffer.from(file.content.replace(/\\s/g, ''),'base64').toString('utf8')), sha:file.sha };
+}
+async function writeFile(filePath: string, contentBase64: string, message: string): Promise<void> {
+  const url = apiUrl(filePath);
+  let sha: string | undefined;
+  try { sha = (await readFile(filePath)).sha; }
+  catch (error) { if (!(error instanceof Error) || !error.message.includes('GITHUB_READ_FAILED_404')) throw error; }
+  const body: Record<string,string> = { message, content:contentBase64, branch:branch() };
+  if (sha) body.sha = sha;
+  const response = await githubRequest(url, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  if (response.status === 409 || response.status === 422) throw new Error('GITHUB_CONTENT_CONFLICT');
+  if (!response.ok) throw new Error(`GITHUB_WRITE_FAILED_${response.status}`);
+}
+function validateCollection(kind: 'projects'|'advertisements', value: unknown): Record<string, unknown> {
+  const key = kind;
+  const items = value && typeof value === 'object' ? (value as Record<string, unknown>)[key] : undefined;
+  if (!Array.isArray(items) || items.length > 100) throw new Error('INVALID_CONTENT_COLLECTION');
+  const clean = items.map((item) => {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) throw new Error('INVALID_CONTENT_ITEM');
+    const row = item as Record<string, unknown>;
+    const allowed = kind === 'projects'
+      ? ['id','title','location','date','description','images']
+      : ['id','title','description','image','startDate','endDate','active'];
+    const result: Record<string, unknown> = {};
+    for (const field of allowed) {
+      const v = row[field];
+      if (field === 'images' && kind === 'projects') {
+        if (!Array.isArray(v) || v.length > 8 || !v.every(x => typeof x === 'string' && /^\\/uploads\\/projects\\/[a-zA-Z0-9._-]+$/.test(x))) throw new Error('INVALID_IMAGE_PATH');
+        result[field] = v;
+      } else if (field === 'image' && kind === 'advertisements') {
+        if (typeof v !== 'string' || !/^\\/uploads\\/advertisements\\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
+        result[field] = v;
+      } else if (field === 'active' && kind === 'advertisements') {
+        result[field] = v === true;
+      } else if (typeof v === 'string') result[field] = v.trim().slice(0, field === 'description' ? 3000 : 240);
     }
-    return normalizeCompany(JSON.parse(Buffer.from(file.content.replace(/\\s/g, ''), 'base64').toString('utf8')));
-  } catch (error) {
+    if (typeof result.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(result.id)) throw new Error('INVALID_CONTENT_ID');
+    if (typeof result.title !== 'string' || !result.title) throw new Error('INVALID_CONTENT_TITLE');
+    return result;
+  });
+  return { [key]: clean };
+}
+export async function readCompanyContent(): Promise<CompanyContent> {
+  const localPath = path.resolve(process.cwd(), CONTENT_FILES.company);
+  try { return normalizeCompany((await readFile(CONTENT_FILES.company)).value); }
+  catch (error) {
     if (error instanceof Error && error.message === 'GITHUB_CONTENT_TOKEN_MISSING' && fs.existsSync(localPath)) {
-      return normalizeCompany(JSON.parse(fs.readFileSync(localPath, 'utf8')));
+      return normalizeCompany(JSON.parse(fs.readFileSync(localPath,'utf8')));
     }
     throw error;
   }
 }
-
 export async function writeCompanyContent(value: unknown): Promise<CompanyContent> {
-  const accessToken = token();
-  if (!accessToken) throw new Error('GITHUB_CONTENT_TOKEN_MISSING');
   const next = normalizeCompany(value);
-  const url = `https://api.github.com/repos/${repository()}/contents/${CONTENT_PATH}`;
-  const currentResponse = await githubRequest(`${url}?ref=${encodeURIComponent(branch())}`);
-  if (!currentResponse.ok) throw new Error(`GITHUB_READ_FAILED_${currentResponse.status}`);
-  const current = await currentResponse.json() as { sha?: string };
-  if (!current.sha) throw new Error('GITHUB_FILE_SHA_MISSING');
-
-  const updateResponse = await githubRequest(url, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      message: 'Update company content from admin panel',
-      content: Buffer.from(`${JSON.stringify(next, null, 2)}\\n`, 'utf8').toString('base64'),
-      sha: current.sha,
-      branch: branch(),
-    }),
-  });
-  if (updateResponse.status === 409 || updateResponse.status === 422) {
-    throw new Error('GITHUB_CONTENT_CONFLICT');
-  }
-  if (!updateResponse.ok) throw new Error(`GITHUB_WRITE_FAILED_${updateResponse.status}`);
+  await writeFile(CONTENT_FILES.company, Buffer.from(JSON.stringify(next,null,2)+'\\n').toString('base64'), 'Update company content from admin panel');
   return next;
+}
+export async function readSiteCollections(): Promise<{projects: unknown[]; advertisements: unknown[]}> {
+  const [projects, advertisements] = await Promise.all([readFile(CONTENT_FILES.projects),readFile(CONTENT_FILES.advertisements)]);
+  return {
+    projects: Array.isArray((projects.value as any)?.projects) ? (projects.value as any).projects : [],
+    advertisements: Array.isArray((advertisements.value as any)?.advertisements) ? (advertisements.value as any).advertisements : [],
+  };
+}
+export async function writeSiteCollection(kind: 'projects'|'advertisements', value: unknown): Promise<Record<string, unknown>> {
+  const safe = validateCollection(kind,value);
+  await writeFile(CONTENT_FILES[kind],Buffer.from(JSON.stringify(safe,null,2)+'\\n').toString('base64'),`Update ${kind} from admin panel`);
+  return safe;
+}
+export async function uploadSiteImage(kind: 'company'|'projects'|'advertisements', filename: string, mimeType: string, base64: string): Promise<string> {
+  const mimeMap: Record<string,string> = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp'};
+  const extension = mimeMap[mimeType];
+  if (!extension || !/^[a-zA-Z0-9_-]{1,60}$/.test(filename)) throw new Error('INVALID_IMAGE');
+  const raw = base64.replace(/^data:[^;]+;base64,/,'');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(raw)) throw new Error('INVALID_IMAGE');
+  const buffer = Buffer.from(raw,'base64');
+  if (!buffer.length || buffer.length > 5*1024*1024) throw new Error('IMAGE_TOO_LARGE');
+  const filePath = `public/uploads/${kind}/${filename}.${extension}`;
+  await writeFile(filePath,buffer.toString('base64'),`Upload ${kind} image ${filename}.${extension}`);
+  return `/uploads/${kind}/${filename}.${extension}`;
 }

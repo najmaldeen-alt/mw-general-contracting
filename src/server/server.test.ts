@@ -69,6 +69,27 @@ test('public enquiries are not persisted and admin content APIs are protected', 
     });
     assert.equal(uploadWithoutAuth.status,401);
 
+    const uploadWithoutGithubSecret = await fetch(`${srv.baseUrl}/api/admin/upload/projects`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+      body:JSON.stringify({filename:'test-upload',mimeType:'image/png',data:'iVBORw0KGgo='}),
+    });
+    assert.equal(uploadWithoutGithubSecret.status,503);
+
+    const invalidImagePath = await fetch(`${srv.baseUrl}/api/admin/content/projects`, {
+      method:'PUT',
+      headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+      body:JSON.stringify({projects:[{id:'project-1',title:'اختبار',images:['https://example.com/image.png']}]}),
+    });
+    assert.equal(invalidImagePath.status,400);
+
+    const settingsWithoutGithubSecret = await fetch(`${srv.baseUrl}/api/admin/settings`, {
+      method:'PUT',
+      headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},
+      body:JSON.stringify({companyName:'اختبار'}),
+    });
+    assert.equal(settingsWithoutGithubSecret.status,503);
+
     const validButDisabledRequest = await fetch(`${srv.baseUrl}/api/submit-request`, {
       method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({fullName:'Test Client',phone:'0509988776'}),

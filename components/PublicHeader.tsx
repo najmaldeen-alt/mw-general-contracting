@@ -64,7 +64,7 @@ export function PublicHeader({ config, onNavigate, currentPath }: PublicHeaderPr
           }}
           className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C89B3C] sm:text-lg"
         >
-          مؤسسة إم دبليو للمقاولات العامة
+          {config.companyName}
         </a>
 
         {/* Zone 2: Clean single-line text nav links */}

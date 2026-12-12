@@ -159,7 +159,7 @@ export function PublicFooter({ config, onNavigate }: PublicFooterProps) {
           <p>
             © {new Date().getFullYear()} {config.companyName}. جميع الحقوق محفوظة.
           </p>
-          <p>{config.primaryCity ? `المملكة العربية السعودية · ${config.primaryCity}` : 'المملكة العربية السعودية'}</p>
+          <div className="text-left"><p>{config.primaryCity ? `المملكة العربية السعودية · ${config.primaryCity}` : 'المملكة العربية السعودية'}</p>{config.headOfficeAddress && <p className="mt-1 max-w-sm text-xs">المقر: {config.headOfficeAddress}</p>}</div>
         </div>
       </div>
     </footer>

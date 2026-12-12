@@ -267,7 +267,7 @@ export function normalizeWhatsAppDigits(raw: string): string | null {
 
 export function buildClientWhatsAppUrl(
   institutionWhatsapp: string,
-  options?: { service?: string; city?: string; district?: string },
+  options?: { fullName?: string; phone?: string; service?: string; city?: string; district?: string; projectType?: string; details?: string },
 ): string | null {
   const digits = normalizeWhatsAppDigits(institutionWhatsapp);
   if (!digits) return null;
@@ -280,11 +280,17 @@ export function buildClientWhatsAppUrl(
     'السلام عليكم،',
     'أرغب بالتواصل مع مؤسسة إم دبليو للمقاولات العامة.',
     '',
+    `الاسم: ${options?.fullName?.trim() || 'غير مذكور'}`,
+    `رقم التواصل: ${options?.phone?.trim() || 'غير مذكور'}`,
+    '',
     'الخدمة المطلوبة:',
     serviceLine,
     '',
     'الموقع:',
     locationLine,
+    '',
+    `نوع المشروع: ${options?.projectType?.trim() || 'غير محدد'}`,
+    `التفاصيل: ${options?.details?.trim() || 'لا توجد تفاصيل إضافية'}`,
     '',
     'أرجو التواصل معي.',
   ].join('\n');

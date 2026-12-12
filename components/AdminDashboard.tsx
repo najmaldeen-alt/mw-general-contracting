@@ -260,7 +260,7 @@ export function AdminDashboard({
               <button
                 type="button"
                 onClick={() => setActiveTab('requests')}
-                className="hidden `inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
+                className="hidden"
                   activeTab === 'requests'
                     ? 'bg-[#C89B3C] text-[#0B172A]'
                     : 'text-slate-300 hover:text-white'

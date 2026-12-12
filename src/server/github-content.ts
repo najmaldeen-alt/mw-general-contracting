@@ -54,7 +54,7 @@ async function readFile(filePath: string): Promise<{ value: unknown; sha: string
   if (!response.ok) throw new Error(`GITHUB_READ_FAILED_${response.status}`);
   const file = await response.json() as {content?:string;encoding?:string;sha?:string};
   if (file.encoding !== 'base64' || !file.content || !file.sha) throw new Error('GITHUB_CONTENT_INVALID');
-  return { value: JSON.parse(Buffer.from(file.content.replace(/\\s/g, ''),'base64').toString('utf8')), sha:file.sha };
+  return { value: JSON.parse(Buffer.from(file.content.replace(/\s/g, ''),'base64').toString('utf8')), sha:file.sha };
 }
 async function writeFile(filePath: string, contentBase64: string, message: string): Promise<void> {
   const url = apiUrl(filePath);
@@ -108,7 +108,7 @@ export async function readCompanyContent(): Promise<CompanyContent> {
 }
 export async function writeCompanyContent(value: unknown): Promise<CompanyContent> {
   const next = normalizeCompany(value);
-  await writeFile(CONTENT_FILES.company, Buffer.from(JSON.stringify(next,null,2)+'\\n').toString('base64'), 'Update company content from admin panel');
+  await writeFile(CONTENT_FILES.company, Buffer.from(JSON.stringify(next,null,2)+'\n').toString('base64'), 'Update company content from admin panel');
   return next;
 }
 export async function readSiteCollections(): Promise<{projects: unknown[]; advertisements: unknown[]}> {
@@ -120,7 +120,7 @@ export async function readSiteCollections(): Promise<{projects: unknown[]; adver
 }
 export async function writeSiteCollection(kind: 'projects'|'advertisements', value: unknown): Promise<Record<string, unknown>> {
   const safe = validateCollection(kind,value);
-  await writeFile(CONTENT_FILES[kind],Buffer.from(JSON.stringify(safe,null,2)+'\\n').toString('base64'),`Update ${kind} from admin panel`);
+  await writeFile(CONTENT_FILES[kind],Buffer.from(JSON.stringify(safe,null,2)+'\n').toString('base64'),`Update ${kind} from admin panel`);
   return safe;
 }
 export async function uploadSiteImage(kind: 'company'|'projects'|'advertisements', filename: string, mimeType: string, base64: string): Promise<string> {

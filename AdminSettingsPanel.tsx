@@ -1,0 +1,338 @@
+import { Download, Loader2, Save } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import type { PublicSiteConfig } from '../shared/contracting.ts';
+
+interface AdminSettingsPanelProps {
+  token: string;
+  config: PublicSiteConfig;
+  onConfigUpdated: (next: PublicSiteConfig) => void;
+  onUnauthorized: () => void;
+}
+
+export function AdminSettingsPanel({
+  token,
+  config,
+  onConfigUpdated,
+  onUnauthorized,
+}: AdminSettingsPanelProps) {
+  const [form, setForm] = useState<PublicSiteConfig>(config);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [downloadingBackup, setDownloadingBackup] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdMessage, setPwdMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const handleSaveSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setMessage(null);
+
+    try {
+      const res = await fetch('/api/admin/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(form),
+      });
+
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+
+      const data = (await res.json()) as { config?: PublicSiteConfig; error?: string };
+      if (!res.ok || !data.config) {
+        setMessage({ type: 'err', text: data.error ?? 'تعذر حفظ الإعدادات.' });
+        return;
+      }
+      onConfigUpdated(data.config);
+      setForm(data.config);
+      setMessage({ type: 'ok', text: 'تم حفظ بيانات المؤسسة المعتمدة وتحديث الموقع العام.' });
+    } catch {
+      setMessage({ type: 'err', text: 'تعذر الاتصال بالخادم.' });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDownloadBackup = async () => {
+    setDownloadingBackup(true);
+    try {
+      const res = await fetch('/api/admin/backup', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `mw-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setDownloadingBackup(false);
+    }
+  };
+
+  const handleChangePassword = async (e: FormEvent) => {
+    e.preventDefault();
+    setPwdSaving(true);
+    setPwdMessage(null);
+    try {
+      const res = await fetch('/api/admin/change-password', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      if (res.status === 401) {
+        onUnauthorized();
+        return;
+      }
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !data.ok) {
+        setPwdMessage({ type: 'err', text: data.error ?? 'تعذر تحديث كلمة المرور.' });
+        return;
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setPwdMessage({ type: 'ok', text: 'تم تحديث كلمة المرور بنجاح.' });
+    } catch {
+      setPwdMessage({ type: 'err', text: 'تعذر الاتصال بالخادم.' });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-8">
+      {/* Institution Contact & Policy Settings */}
+      <form
+        onSubmit={handleSaveSettings}
+        className="rounded-xl border border-slate-200 bg-white p-6"
+      >
+        <div className="border-b border-slate-200 pb-4">
+          <h2 className="text-lg font-bold text-[#0B172A]">اعتماد بيانات المؤسسة والتواصل</h2>
+          <p className="mt-1 text-xs text-slate-600">
+            لا يختلق النظام أرقاماً أو تراخيص أو مدد ضمان تلقائياً؛ تُعرض البيانات المدخلة هنا مباشرة في الموقع العام.
+          </p>
+        </div>
+
+        {message && (
+          <div
+            role="status"
+            className={`mt-4 rounded-lg border px-4 py-3 text-sm font-medium ${
+              message.type === 'ok'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-red-200 bg-red-50 text-red-800'
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
+
+        <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+          <div>
+            <label htmlFor="set-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              رقم هاتف المؤسسة
+            </label>
+            <input
+              id="set-phone"
+              type="tel"
+              dir="ltr"
+              value={form.phone}
+              onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+              placeholder="+9665XXXXXXXX"
+              className="font-mono-tabular w-full rounded-lg border border-slate-300 px-3.5 py-2 text-left text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="set-whatsapp" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              رقم واتساب المؤسسة (مع رمز الدولة)
+            </label>
+            <input
+              id="set-whatsapp"
+              type="tel"
+              dir="ltr"
+              value={form.whatsapp}
+              onChange={(e) => setForm((p) => ({ ...p, whatsapp: e.target.value }))}
+              placeholder="9665XXXXXXXX"
+              className="font-mono-tabular w-full rounded-lg border border-slate-300 px-3.5 py-2 text-left text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="set-email" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              البريد الرسمي (اختياري)
+            </label>
+            <input
+              id="set-email"
+              type="email"
+              dir="ltr"
+              value={form.officialEmail}
+              onChange={(e) => setForm((p) => ({ ...p, officialEmail: e.target.value }))}
+              placeholder="info@company.sa"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-left text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="set-city" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              المدينة الأساسية
+            </label>
+            <input
+              id="set-city"
+              type="text"
+              value={form.primaryCity}
+              onChange={(e) => setForm((p) => ({ ...p, primaryCity: e.target.value }))}
+              placeholder="مثال: الرياض"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="set-scope" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              نطاق الخدمة الجغرافي
+            </label>
+            <input
+              id="set-scope"
+              type="text"
+              value={form.serviceScope}
+              onChange={(e) => setForm((p) => ({ ...p, serviceScope: e.target.value }))}
+              placeholder="مثال: منطقة الرياض والمنطقة الشرقية"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="set-license" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              بيانات الترخيص / السجل التجاري
+            </label>
+            <input
+              id="set-license"
+              type="text"
+              value={form.licenseInfo}
+              onChange={(e) => setForm((p) => ({ ...p, licenseInfo: e.target.value }))}
+              placeholder="يُضاف عند الاعتماد الرسمي"
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
+            />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="set-warranty" className="mb-1.5 block text-xs font-semibold text-slate-700">
+              نص سياسة الضمان المعتمدة (المدة والشروط والاستثناءات)
+            </label>
+            <textarea
+              id="set-warranty"
+              rows={4}
+              value={form.warrantyPolicy}
+              onChange={(e) => setForm((p) => ({ ...p, warrantyPolicy: e.target.value }))}
+              placeholder="اكتب بنود الضمان المعتمدة رسمياً من صاحب المؤسسة..."
+              className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[#0B172A] px-5 py-2 text-sm font-bold text-white hover:bg-[#132540] disabled:opacity-65"
+          >
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Save className="h-4 w-4" aria-hidden="true" />}
+            <span>حفظ إعدادات المؤسسة</span>
+          </button>
+        </div>
+      </form>
+
+      {/* Backup & Recovery + Password Change */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-slate-200 bg-white p-6">
+          <h3 className="text-base font-bold text-[#0B172A]">النسخ الاحتياطي واستعادة البيانات</h3>
+          <p className="mt-2 text-xs leading-relaxed text-slate-600">
+            يمكنك تحميل نسخة احتياطية كاملة لقاعدة بيانات الطلبات وسجل النشاط والإعدادات بصيغة JSON لاستعادتها عند
+            الحاجة، بالإضافة إلى تصدير CSV لمتابعة الجداول.
+          </p>
+          <button
+            type="button"
+            disabled={downloadingBackup}
+            onClick={handleDownloadBackup}
+            className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            {downloadingBackup ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Download className="h-4 w-4 text-[#B1862C]" aria-hidden="true" />
+            )}
+            <span>تنزيل نسخة احتياطية كاملة (JSON)</span>
+          </button>
+        </div>
+
+        <form onSubmit={handleChangePassword} className="rounded-xl border border-slate-200 bg-white p-6">
+          <h3 className="text-base font-bold text-[#0B172A]">تحديث كلمة مرور المشرف</h3>
+          {pwdMessage && (
+            <p
+              className={`mt-3 rounded-lg px-3 py-2 text-xs font-medium ${
+                pwdMessage.type === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+              }`}
+            >
+              {pwdMessage.text}
+            </p>
+          )}
+          <div className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="pwd-current" className="mb-1 block text-xs font-semibold text-slate-700">
+                كلمة المرور الحالية
+              </label>
+              <input
+                id="pwd-current"
+                type="password"
+                dir="ltr"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-left text-sm"
+              />
+            </div>
+            <div>
+              <label htmlFor="pwd-new" className="mb-1 block text-xs font-semibold text-slate-700">
+                كلمة المرور الجديدة (8 أحرف على الأقل)
+              </label>
+              <input
+                id="pwd-new"
+                type="password"
+                dir="ltr"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-left text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={pwdSaving}
+              className="inline-flex min-h-[40px] items-center rounded-lg bg-[#0B172A] px-4 py-2 text-xs font-bold text-white hover:bg-[#132540]"
+            >
+              {pwdSaving ? 'جاري التحديث...' : 'تغيير كلمة المرور'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

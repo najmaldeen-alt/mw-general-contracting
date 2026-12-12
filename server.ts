@@ -90,9 +90,8 @@ export function createApp() {
   app.get('/api/public/config', async (_req, res) => {
     try {
       const company = await readCompanyContent();
-      const { headOfficeAddress: _privateAddress, ...config } = company;
       res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-      res.json({ config });
+      res.json({ config: company });
     } catch {
       res.status(503).json({ error: 'تعذر تحميل بيانات المؤسسة حالياً.' });
     }
@@ -464,8 +463,7 @@ export function createApp() {
   app.put('/api/admin/settings', requireAdmin, async (req: AdminRequest, res) => {
     try {
       const config = await writeCompanyContent(req.body ?? {});
-      const { headOfficeAddress: _privateAddress, ...publicConfig } = config;
-      res.json({ config: publicConfig });
+      res.json({ config });
     } catch (error) {
       if (error instanceof Error && error.message === 'GITHUB_CONTENT_TOKEN_MISSING') {
         res.status(503).json({ error: 'لم يتم ربط مفتاح حفظ المحتوى في إعدادات الاستضافة بعد.' });

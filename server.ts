@@ -1,0 +1,450 @@
+import express from 'express';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createServer as createViteServer } from 'vite';
+import {
+  authenticateAdmin,
+  claimInitialAdmin,
+  getAuthStatus,
+  requireAdmin,
+  signAdminToken,
+  updateAdminPassword,
+  type AdminRequest,
+} from './src/server/auth.ts';
+import {
+  createJsonBackupSnapshot,
+  createQuoteRequestWithIdempotency,
+  getAdminRequestById,
+  getDb,
+  getPublicSiteConfig,
+  listAllRequestsForExport,
+  queryAdminRequests,
+  updateAdminRequest,
+  updateSiteConfig,
+} from './src/server/db.ts';
+import { STATUS_LABELS } from './src/shared/contracting.ts';
+import { isValidStatus, sanitizeCsvCell, validateQuotePayload } from './src/shared/validation.ts';
+
+interface RateBucket {
+  count: number;
+  resetAt: number;
+}
+
+function createRateLimiter(maxRequests: number, windowMs: number) {
+  const buckets = new Map<string, RateBucket>();
+
+  return (ip: string): { allowed: boolean; retryAfterSec: number } => {
+    const now = Date.now();
+    // Periodically clean stale entries
+    if (buckets.size > 500) {
+      for (const [key, b] of buckets.entries()) {
+        if (b.resetAt <= now) buckets.delete(key);
+      }
+    }
+    const existing = buckets.get(ip);
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(ip, { count: 1, resetAt: now + windowMs });
+      return { allowed: true, retryAfterSec: 0 };
+    }
+    if (existing.count >= maxRequests) {
+      return {
+        allowed: false,
+        retryAfterSec: Math.max(Math.ceil((existing.resetAt - now) / 1000), 1),
+      };
+    }
+    existing.count += 1;
+    return { allowed: true, retryAfterSec: 0 };
+  };
+}
+
+function getClientIp(req: express.Request): string {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.trim()) {
+    return fwd.split(',')[0]!.trim();
+  }
+  return req.ip || req.socket.remoteAddress || 'unknown';
+}
+
+export function createApp() {
+  // Initialize SQLite database schema on startup
+  getDb();
+
+  const app = express();
+  app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  app.use(express.json({ limit: '64kb' }));
+
+  const submitLimiter = createRateLimiter(12, 10 * 60 * 1000);
+  const loginLimiter = createRateLimiter(15, 15 * 60 * 1000);
+
+  // Public site configuration (never leaks admin emails or secrets)
+  app.get('/api/public/config', (_req, res) => {
+    try {
+      res.json({ config: getPublicSiteConfig() });
+    } catch {
+      res.status(500).json({ error: 'تعذر تحميل إعدادات الموقع.' });
+    }
+  });
+
+  // Public quote request submission endpoint (Server-side validation + idempotency + rate limit + honeypot)
+  app.post('/api/submit-request', (req, res) => {
+    const ip = getClientIp(req);
+    const rate = submitLimiter(ip);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'تم تجاوز الحد المسموح من المحاولات مؤقتاً. يرجى المحاولة بعد قليل.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const validation = validateQuotePayload({
+      fullName: typeof body.fullName === 'string' ? body.fullName : '',
+      phone: typeof body.phone === 'string' ? body.phone : '',
+      service: typeof body.service === 'string' ? body.service : '',
+      city: typeof body.city === 'string' ? body.city : '',
+      district: typeof body.district === 'string' ? body.district : '',
+      projectType: typeof body.projectType === 'string' ? body.projectType : undefined,
+      details: typeof body.details === 'string' ? body.details : undefined,
+      privacyAccepted: body.privacyAccepted === true,
+      honeypot: typeof body.honeypot === 'string' ? body.honeypot : '',
+    });
+
+    if (validation.botDetected) {
+      res.status(400).json({ error: 'تعذر معالجة الطلب.' });
+      return;
+    }
+
+    if (!validation.valid) {
+      res.status(400).json({
+        error: 'يرجى التحقق من الحقول المطلوبة وإدخال بيانات صحيحة.',
+        fieldErrors: validation.errors,
+      });
+      return;
+    }
+
+    const headerKey = req.headers['idempotency-key'];
+    const idempotencyKey =
+      typeof headerKey === 'string'
+        ? headerKey
+        : typeof body.idempotencyKey === 'string'
+          ? body.idempotencyKey
+          : undefined;
+
+    try {
+      const result = createQuoteRequestWithIdempotency({
+        idempotencyKey,
+        fullName: validation.sanitized.fullName,
+        phone: validation.sanitized.phone,
+        service: validation.sanitized.service,
+        city: validation.sanitized.city,
+        district: validation.sanitized.district,
+        projectType: validation.sanitized.projectType,
+        details: validation.sanitized.details,
+      });
+
+      res.status(result.deduplicated ? 200 : 201).json({
+        ok: true,
+        requestNumber: result.requestNumber,
+        deduplicated: result.deduplicated,
+      });
+    } catch {
+      console.error('Quote request persistence error');
+      res.status(500).json({
+        error: 'حدث خطأ أثناء حفظ الطلب. يرجى المحاولة مرة أخرى.',
+      });
+    }
+  });
+
+  // Admin auth status
+  app.get('/api/admin/auth-status', (_req, res) => {
+    try {
+      res.json(getAuthStatus());
+    } catch {
+      res.status(500).json({ error: 'تعذر التحقق من حالة الحساب الإداري.' });
+    }
+  });
+
+  // One-time initial admin claim (disabled automatically once claimed or when ADMIN_PASSCODE env is set)
+  app.post('/api/admin/setup', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    try {
+      const admin = claimInitialAdmin(email, password);
+      const token = signAdminToken(admin);
+      res.status(201).json({ token, admin });
+    } catch (error) {
+      const code = error instanceof Error ? error.message : '';
+      if (code === 'ADMIN_ALREADY_CONFIGURED') {
+        res.status(409).json({ error: 'تم إعداد حساب المشرف مسبقاً.' });
+        return;
+      }
+      if (code === 'INVALID_EMAIL') {
+        res.status(400).json({ error: 'يرجى إدخال بريد إلكتروني صحيح.' });
+        return;
+      }
+      if (code === 'WEAK_PASSWORD') {
+        res.status(400).json({ error: 'يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.' });
+        return;
+      }
+      res.status(500).json({ error: 'تعذر إنشاء حساب المشرف.' });
+    }
+  });
+
+  // Admin login
+  app.post('/api/admin/login', (req, res) => {
+    const ip = getClientIp(req);
+    const rate = loginLimiter(ip);
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({
+        error: 'تم تجاوز عدد محاولات الدخول المسموح بها. يرجى الانتظار والمحاولة لاحقاً.',
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const email = typeof body.email === 'string' ? body.email : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    const admin = authenticateAdmin(email, password);
+    if (!admin) {
+      res.status(401).json({ error: 'بيانات الدخول غير صحيحة.' });
+      return;
+    }
+
+    const token = signAdminToken(admin);
+    res.json({ token, admin });
+  });
+
+  // Generic password recovery guidance (does not disclose account existence)
+  app.post('/api/admin/forgot-password', (_req, res) => {
+    res.json({
+      ok: true,
+      message:
+        'في حال تطابق البريد الإلكتروني مع حساب المشرف المعتمد، يرجى التواصل مع مالك النظام أو تحديث متغير ADMIN_PASSCODE في إعدادات البيئة لاستعادة الوصول.',
+    });
+  });
+
+  // Verify active admin session
+  app.get('/api/admin/session', requireAdmin, (req: AdminRequest, res) => {
+    res.json({
+      admin: {
+        email: req.admin!.email,
+        role: req.admin!.role,
+      },
+    });
+  });
+
+  // Change password for DB-stored admin
+  app.post('/api/admin/change-password', requireAdmin, (req: AdminRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+    const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+
+    try {
+      const updated = updateAdminPassword(req.admin!.sub, currentPassword, newPassword);
+      if (!updated) {
+        res.status(400).json({
+          error: 'كلمة المرور الحالية غير صحيحة أو أن الحساب مدار عبر متغيرات البيئة.',
+        });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'WEAK_PASSWORD') {
+        res.status(400).json({ error: 'يجب أن تتكون كلمة المرور الجديدة من 8 أحرف على الأقل.' });
+        return;
+      }
+      res.status(500).json({ error: 'تعذر تحديث كلمة المرور.' });
+    }
+  });
+
+  // List paginated quote requests + KPIs
+  app.get('/api/admin/requests', requireAdmin, (req: AdminRequest, res) => {
+    const query = req.query;
+    const result = queryAdminRequests({
+      search: typeof query.search === 'string' ? query.search : undefined,
+      status: typeof query.status === 'string' ? query.status : undefined,
+      service: typeof query.service === 'string' ? query.service : undefined,
+      dateFrom: typeof query.dateFrom === 'string' ? query.dateFrom : undefined,
+      dateTo: typeof query.dateTo === 'string' ? query.dateTo : undefined,
+      page: typeof query.page === 'string' ? Number(query.page) : 1,
+      pageSize: typeof query.pageSize === 'string' ? Number(query.pageSize) : 10,
+    });
+    res.json(result);
+  });
+
+  // Get single request + activity log
+  app.get('/api/admin/requests/:id', requireAdmin, (req: AdminRequest, res) => {
+    const id = String(req.params.id ?? '');
+    const data = getAdminRequestById(id);
+    if (!data.request) {
+      res.status(404).json({ error: 'الطلب غير موجود.' });
+      return;
+    }
+    res.json(data);
+  });
+
+  // Update status / admin notes
+  app.patch('/api/admin/requests/:id', requireAdmin, (req: AdminRequest, res) => {
+    const id = String(req.params.id ?? '');
+    const body = (req.body ?? {}) as Record<string, unknown>;
+
+    if (body.status !== undefined && !isValidStatus(body.status)) {
+      res.status(400).json({ error: 'قيمة الحالة المختارة غير صالحة.' });
+      return;
+    }
+
+    if (body.adminNotes !== undefined && body.adminNotes !== null && typeof body.adminNotes !== 'string') {
+      res.status(400).json({ error: 'صيغة الملاحظات غير صالحة.' });
+      return;
+    }
+
+    const updated = updateAdminRequest({
+      id,
+      actorEmail: req.admin!.email,
+      status: isValidStatus(body.status) ? body.status : undefined,
+      adminNotes: body.adminNotes as string | null | undefined,
+    });
+
+    if (!updated) {
+      res.status(404).json({ error: 'الطلب غير موجود.' });
+      return;
+    }
+
+    res.json(updated);
+  });
+
+  // Safe CSV export (with formula injection prevention & UTF-8 BOM)
+  app.get('/api/admin/export', requireAdmin, (req: AdminRequest, res) => {
+    const query = req.query;
+    const rows = listAllRequestsForExport({
+      search: typeof query.search === 'string' ? query.search : undefined,
+      status: typeof query.status === 'string' ? query.status : undefined,
+      service: typeof query.service === 'string' ? query.service : undefined,
+      dateFrom: typeof query.dateFrom === 'string' ? query.dateFrom : undefined,
+      dateTo: typeof query.dateTo === 'string' ? query.dateTo : undefined,
+    });
+
+    const headers = [
+      'رقم الطلب',
+      'اسم العميل',
+      'رقم الجوال',
+      'الخدمة',
+      'المدينة',
+      'الحي / الموقع',
+      'نوع المشروع',
+      'الحالة',
+      'تاريخ الطلب',
+      'الملاحظات الإدارية',
+    ];
+
+    const csvLines = [
+      headers.map(sanitizeCsvCell).join(','),
+      ...rows.map((row) =>
+        [
+          row.request_number,
+          row.full_name,
+          row.phone,
+          row.service,
+          row.city,
+          row.district,
+          row.project_type ?? '',
+          STATUS_LABELS[row.status] ?? row.status,
+          row.created_at,
+          row.admin_notes ?? '',
+        ]
+          .map(sanitizeCsvCell)
+          .join(','),
+      ),
+    ];
+
+    const csvContent = `\uFEFF${csvLines.join('\r\n')}`;
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="mw-quote-requests-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    res.send(csvContent);
+  });
+
+  // JSON database backup export (Section 14)
+  app.get('/api/admin/backup', requireAdmin, (_req: AdminRequest, res) => {
+    const snapshot = createJsonBackupSnapshot();
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="mw-backup-${new Date().toISOString().slice(0, 10)}.json"`,
+    );
+    res.send(JSON.stringify(snapshot, null, 2));
+  });
+
+  // Update public site configuration (contact numbers, city, license, warranty terms)
+  app.put('/api/admin/settings', requireAdmin, (req: AdminRequest, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    try {
+      const config = updateSiteConfig({
+        companyName: typeof body.companyName === 'string' ? body.companyName : undefined,
+        companyNameEn: typeof body.companyNameEn === 'string' ? body.companyNameEn : undefined,
+        phone: typeof body.phone === 'string' ? body.phone : undefined,
+        whatsapp: typeof body.whatsapp === 'string' ? body.whatsapp : undefined,
+        officialEmail: typeof body.officialEmail === 'string' ? body.officialEmail : undefined,
+        primaryCity: typeof body.primaryCity === 'string' ? body.primaryCity : undefined,
+        serviceScope: typeof body.serviceScope === 'string' ? body.serviceScope : undefined,
+        licenseInfo: typeof body.licenseInfo === 'string' ? body.licenseInfo : undefined,
+        warrantyPolicy: typeof body.warrantyPolicy === 'string' ? body.warrantyPolicy : undefined,
+      });
+      res.json({ config });
+    } catch {
+      res.status(500).json({ error: 'تعذر حفظ إعدادات الموقع.' });
+    }
+  });
+
+  // Static public folder assets (robots.txt, sitemap.xml, favicon.svg)
+  const publicDir = path.resolve(process.cwd(), 'public');
+  if (fs.existsSync(publicDir)) {
+    app.use(express.static(publicDir, { index: false }));
+  }
+
+  return app;
+}
+
+async function startServer() {
+  const app = createApp();
+  const isProd = process.env.NODE_ENV === 'production';
+
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  const port = Number(process.env.PORT) || 3000;
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`MW General Contracting server listening on http://0.0.0.0:${port}`);
+  });
+}
+
+// Start HTTP server only when executed directly (allows importing createApp in tests)
+const isEntryPoint =
+  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+
+if (isEntryPoint) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

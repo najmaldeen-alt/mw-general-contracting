@@ -1,0 +1,6 @@
+{
+  "name": "مؤسسة إم دبليو للمقاولات العامة | MW General Contracting",
+  "description": "الموقع الرسمي ونظام طلبات عروض الأسعار وإدارة المشاريع لمؤسسة إم دبليو للمقاولات العامة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

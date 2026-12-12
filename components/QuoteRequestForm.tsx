@@ -34,17 +34,11 @@ export function QuoteRequestForm({
   const [details, setDetails] = useState('');
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [honeypot, setHoneypot] = useState('');
-  const [idempotencyKey, setIdempotencyKey] = useState<string>(() => createIdempotencyKey());
+  const [submittedWhatsAppUrl, setSubmittedWhatsAppUrl] = useState<string | null>(null);
 
   const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [submittedRequestNumber, setSubmittedRequestNumber] = useState<string | null>(null);
-  const [submittedSnapshot, setSubmittedSnapshot] = useState<{
-    service: string;
-    city: string;
-    district: string;
-  } | null>(null);
 
   useEffect(() => {
     if (selectedService && (SERVICES as readonly string[]).includes(selectedService)) {
@@ -80,49 +74,20 @@ export function QuoteRequestForm({
     setSubmitting(true);
 
     try {
-      const response = await fetch('/api/submit-request', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Idempotency-Key': idempotencyKey,
-        },
-        body: JSON.stringify({
-          fullName: check.sanitized.fullName,
-          phone: check.sanitized.phone,
-          service: check.sanitized.service,
-          city: check.sanitized.city,
-          district: check.sanitized.district,
-          projectType: check.sanitized.projectType,
-          details: check.sanitized.details,
-          privacyAccepted: true,
-          honeypot,
-          idempotencyKey,
-        }),
-      });
-
-      const data = (await response.json()) as {
-        ok?: boolean;
-        requestNumber?: string;
-        error?: string;
-        fieldErrors?: ValidationErrors;
-      };
-
-      if (!response.ok || !data.ok || !data.requestNumber) {
-        if (data.fieldErrors) {
-          setFieldErrors(data.fieldErrors);
-        }
-        setSubmitError(data.error ?? 'تعذر حفظ الطلب في الوقت الحالي. يرجى المحاولة مرة أخرى.');
-        return;
-      }
-
-      setSubmittedSnapshot({
+      const waUrl = buildClientWhatsAppUrl(config.whatsapp, {
+        fullName: check.sanitized.fullName,
+        phone: check.sanitized.phone,
         service: check.sanitized.service,
         city: check.sanitized.city,
         district: check.sanitized.district,
+        projectType: projectType || undefined,
+        details: details || undefined,
       });
-      setSubmittedRequestNumber(data.requestNumber);
-    } catch {
-      setSubmitError('تعذر الاتصال بالخادم. يرجى التحقق من اتصالك بالإنترنت والمحاولة مجدداً.');
+      if (!waUrl) {
+        setSubmitError('لم يعتمد مالك الموقع رقم واتساب المؤسسة بعد. يرجى التواصل هاتفياً أو المحاولة لاحقاً.');
+        return;
+      }
+      setSubmittedWhatsAppUrl(waUrl);
     } finally {
       setSubmitting(false);
     }
@@ -139,13 +104,10 @@ export function QuoteRequestForm({
     setPrivacyAccepted(false);
     setFieldErrors({});
     setSubmitError(null);
-    setSubmittedRequestNumber(null);
-    setSubmittedSnapshot(null);
-    setIdempotencyKey(createIdempotencyKey());
+    setSubmittedWhatsAppUrl(null);
   };
 
-  if (submittedRequestNumber) {
-    const waUrl = buildClientWhatsAppUrl(config.whatsapp, submittedSnapshot ?? undefined);
+  if (submittedWhatsAppUrl) {
 
     return (
       <div
@@ -158,31 +120,25 @@ export function QuoteRequestForm({
             <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
           </div>
           <div className="space-y-3">
-            <h3 className="text-xl font-bold text-[#0B172A]">تم استلام طلبك بنجاح.</h3>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
-              <span className="text-sm text-slate-600">رقم الطلب: </span>
-              <span className="font-mono-tabular text-base font-bold text-[#0B172A]" dir="ltr">
-                {submittedRequestNumber}
-              </span>
-            </div>
+            <h3 className="text-xl font-bold text-[#0B172A]">بيانات طلبك جاهزة للإرسال.</h3>
             <p className="text-sm leading-relaxed text-slate-700">
               شكراً لثقتك بمؤسسة إم دبليو للمقاولات العامة.
               <br />
-              سيتم التواصل معك لمتابعة طلبك.
+              لم يتم حفظ بياناتك في الموقع. اضغط الزر أدناه لفتح واتساب وإرسال التفاصيل مباشرة إلى المؤسسة.
             </p>
           </div>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
-          {waUrl && (
+          {submittedWhatsAppUrl && (
             <a
-              href={waUrl}
+              href={submittedWhatsAppUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-emerald-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-800"
             >
               <MessageCircle className="h-4 w-4" aria-hidden="true" />
-              <span>متابعة الطلب عبر واتساب</span>
+              <span>إرسال التفاصيل عبر واتساب</span>
             </a>
           )}
           <button
@@ -478,7 +434,7 @@ export function QuoteRequestForm({
           <span>{submitting ? 'جاري إرسال الطلب...' : 'إرسال طلب عرض السعر'}</span>
         </button>
 
-        <p className="text-xs text-slate-500">سيتم تزويدك برقم مرجعي فوري بعد حفظ الطلب.</p>
+        <p className="text-xs text-slate-500">لن تُحفظ بياناتك في الموقع؛ ستنتقل إلى واتساب لإرسالها مباشرة.</p>
       </div>
     </form>
   );

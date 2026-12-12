@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: mw-general-contracting-preview
+    runtime: node
+    plan: free
+    branch: main
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: ADMIN_SETUP_TOKEN
+        generateValue: true
+      - key: MW_DB_PATH
+        value: .data/mw_contracting.sqlite
+      - key: TRUST_PROXY
+        value: "1"

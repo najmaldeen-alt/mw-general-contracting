@@ -43,7 +43,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     readPublicCompanyConfig(DEFAULT_CONFIG as unknown as Record<string, unknown>)
-      .then((data) => { if (active) setConfig(data as PublicSiteConfig); })
+      .then((data) => { if (active) setConfig(data as unknown as PublicSiteConfig); })
       .catch(() => undefined);
     return () => { active = false; };
   }, []);

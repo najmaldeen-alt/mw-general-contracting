@@ -20,7 +20,7 @@ export function AdminContentPanel({token,onUnauthorized}:{token:string;onUnautho
     try {
       const d=await readPublicSiteCollections();
       setProjects(Array.isArray(d.projects)?d.projects as Project[]:[]);
-      setAds(Array.isArray(d.advertisements)?d.advertisements as Ad:[]);
+      setAds(Array.isArray(d.advertisements)?d.advertisements as Ad[]:[]);
     } catch(e) {setMessage(e instanceof Error?e.message:'تعذر تحميل المحتوى');}
     finally {setLoading(false);}
   };

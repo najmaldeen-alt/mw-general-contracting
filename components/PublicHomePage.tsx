@@ -17,6 +17,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { SERVICE_DETAILS, type PublicSiteConfig, type ServiceType } from '../src/shared/contracting.ts';
 import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
 import { QuoteRequestForm } from './QuoteRequestForm.tsx';
+import { ServiceQuoteModal } from './ServiceQuoteModal.tsx';
+import { HeadOfficeMapView } from './HeadOfficeMapView.tsx';
 
 interface PublicHomePageProps {
   config: PublicSiteConfig;
@@ -76,6 +78,8 @@ function ResilientImage({
 
 export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProps) {
   const [selectedService, setSelectedService] = useState<string>('');
+  const [modalService, setModalService] = useState<ServiceType | null>(null);
+  const [lightboxImage, setLightboxImage] = useState<{ src: string; alt: string } | null>(null);
   const [siteContent, setSiteContent] = useState<{projects: Array<{id:string;title:string;location?:string;date?:string;description?:string;images?:string[]}>; advertisements: Array<{id:string;title:string;description?:string;image:string;startDate?:string;endDate?:string;active:boolean}>}>({projects:[],advertisements:[]});
   useEffect(() => { fetch('/api/public/content').then(r => r.ok ? r.json() : Promise.reject()).then(data => setSiteContent({projects:Array.isArray(data.projects)?data.projects:[],advertisements:Array.isArray(data.advertisements)?data.advertisements:[]})).catch(() => undefined); }, []);
 
@@ -86,8 +90,7 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
 
   const handleSelectServiceForQuote = (title: ServiceType) => {
     setSelectedService(title);
-    const formEl = document.getElementById('quote-form');
-    formEl?.scrollIntoView({ behavior: 'smooth' });
+    setModalService(title);
   };
 
   return (
@@ -343,11 +346,11 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
             <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {siteContent.projects.map(project => (
                 <article key={project.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                  {project.images?.[0] && <img src={project.images[0]} alt={project.title} loading="lazy" className="h-52 w-full object-cover"/>}
+                  {project.images?.[0] && <button type="button" onClick={() => setLightboxImage({ src: project.images![0], alt: project.title })} className="block w-full cursor-zoom-in" aria-label={`تكبير صورة ${project.title}`}><img src={project.images[0]} alt={project.title} loading="lazy" className="h-52 w-full object-cover"/></button>}
                   <div className="p-5"><h3 className="font-bold text-[#0B172A]">{project.title}</h3>
                     {(project.location || project.date) && <p className="mt-1 text-xs text-slate-500">{[project.location,project.date].filter(Boolean).join(' · ')}</p>}
                     {project.description && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-600">{project.description}</p>}
-                    {project.images && project.images.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">{project.images.slice(1).map((src,i)=><img key={src+i} src={src} alt={project.title} loading="lazy" className="h-20 w-full rounded object-cover"/>)}</div>}
+                    {project.images && project.images.length > 1 && <div className="mt-3 grid grid-cols-3 gap-2">{project.images.slice(1).map((src,i)=><button type="button" key={src+i} onClick={() => setLightboxImage({ src, alt: project.title })} className="cursor-zoom-in"><img src={src} alt={project.title} loading="lazy" className="h-20 w-full rounded object-cover"/></button>)}</div>}
                   </div>
                 </article>
               ))}
@@ -391,6 +394,8 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
           </div>
         </div>
       </section>
+
+      <HeadOfficeMapView config={config} apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''} />
 
       {/* 5. Quote Request Form & Direct Contact Section */}
       <section id="quote-form" className="bg-slate-50 py-16 lg:py-24">
@@ -462,6 +467,13 @@ export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProp
           </div>
         </div>
       </section>
+      {modalService && <ServiceQuoteModal service={modalService} config={config} onClose={() => setModalService(null)} />}
+      {lightboxImage && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/90 p-4" role="dialog" aria-modal="true" aria-label="عرض الصورة المكبرة" onClick={() => setLightboxImage(null)}>
+          <button type="button" onClick={() => setLightboxImage(null)} className="absolute right-4 top-4 rounded-full bg-white/15 px-4 py-2 text-sm font-bold text-white">إغلاق</button>
+          <img src={lightboxImage.src} alt={lightboxImage.alt} className="max-h-[88vh] max-w-full rounded-lg object-contain" onClick={event => event.stopPropagation()} />
+        </div>
+      )}
     </main>
   );
 }

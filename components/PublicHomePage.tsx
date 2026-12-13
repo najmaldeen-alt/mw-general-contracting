@@ -16,6 +16,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 import { SERVICE_DETAILS, type PublicSiteConfig, type ServiceType } from '../src/shared/contracting.ts';
 import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
+import { readPublicSiteCollections, resolveSiteMediaUrl } from '../src/lib/supabase-public.ts';
 import { QuoteRequestForm } from './QuoteRequestForm.tsx';
 
 interface PublicHomePageProps {
@@ -23,10 +24,10 @@ interface PublicHomePageProps {
   onNavigatePrivacy: () => void;
 }
 
-const HERO_IMG = '/src/assets/images/hero_contracting_architecture_1797081324384.jpg';
-const ABOUT_IMG = '/src/assets/images/about_engineering_site_1797081324235.jpg';
-const FINISHING_IMG = '/src/assets/images/service_structural_finishing_1797081325594.jpg';
-const MEP_IMG = '/src/assets/images/service_electromechanical_hvac_1797081324786.jpg';
+const HERO_IMG = import.meta.env.BASE_URL + 'src/assets/images/hero_contracting_architecture_1797081324384.jpg';
+const ABOUT_IMG = import.meta.env.BASE_URL + 'src/assets/images/about_engineering_site_1797081324235.jpg';
+const FINISHING_IMG = import.meta.env.BASE_URL + 'src/assets/images/service_structural_finishing_1797081325594.jpg';
+const MEP_IMG = import.meta.env.BASE_URL + 'src/assets/images/service_electromechanical_hvac_1797081324786.jpg';
 
 const SERVICE_ICONS: Record<string, ReactNode> = {
   'general-contracting': <Building2 className="h-5 w-5" aria-hidden="true" />,
@@ -77,7 +78,7 @@ function ResilientImage({
 export function PublicHomePage({ config, onNavigatePrivacy }: PublicHomePageProps) {
   const [selectedService, setSelectedService] = useState<string>('');
   const [siteContent, setSiteContent] = useState<{projects: Array<{id:string;title:string;location?:string;date?:string;description?:string;images?:string[]}>; advertisements: Array<{id:string;title:string;description?:string;image:string;startDate?:string;endDate?:string;active:boolean}>}>({projects:[],advertisements:[]});
-  useEffect(() => { fetch('/api/public/content').then(r => r.ok ? r.json() : Promise.reject()).then(data => setSiteContent({projects:Array.isArray(data.projects)?data.projects:[],advertisements:Array.isArray(data.advertisements)?data.advertisements:[]})).catch(() => undefined); }, []);
+  useEffect(() => { readPublicSiteCollections().then(data => setSiteContent({ projects: (data.projects as typeof siteContent.projects).map(p => ({ ...p, images: p.images?.map(resolveSiteMediaUrl) })), advertisements: (data.advertisements as typeof siteContent.advertisements).map(ad => ({ ...ad, image: resolveSiteMediaUrl(ad.image) })) })).catch(() => undefined); }, []);
 
   const whatsappUrl = buildClientWhatsAppUrl(config.whatsapp, {
     service: selectedService || undefined,

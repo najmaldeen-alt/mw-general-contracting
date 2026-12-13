@@ -32,12 +32,15 @@ jobs:
         run: bun run build
       - name: Add GitHub Pages route fallback
         run: cp dist/index.html dist/404.html
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
   deploy:
-    if: github.event.repository.private == false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -1,6 +1,6 @@
 import { CheckCircle2, Loader2, MessageCircle } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { PROJECT_TYPES, SERVICES, type PublicSiteConfig } from '../src/shared/contracting.ts';
+import { PROJECT_TYPES, SERVICES, SERVICE_FORM_FIELDS, type PublicSiteConfig, type ServiceType } from '../src/shared/contracting.ts';
 import {
   buildClientWhatsAppUrl,
   validateQuotePayload,
@@ -26,6 +26,7 @@ export function QuoteRequestForm({
   const [district, setDistrict] = useState('');
   const [projectType, setProjectType] = useState('');
   const [details, setDetails] = useState('');
+  const [serviceDetails, setServiceDetails] = useState<Record<string, string>>({});
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [honeypot, setHoneypot] = useState('');
   const [submittedWhatsAppUrl, setSubmittedWhatsAppUrl] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export function QuoteRequestForm({
   useEffect(() => {
     if (selectedService && (SERVICES as readonly string[]).includes(selectedService)) {
       setService(selectedService);
+      setServiceDetails({});
       setFieldErrors((prev) => ({ ...prev, service: undefined }));
     }
   }, [selectedService]);
@@ -53,7 +55,7 @@ export function QuoteRequestForm({
       city,
       district,
       projectType: projectType || undefined,
-      details: details || undefined,
+      details: [...Object.entries(serviceDetails).filter(([, value]) => value.trim()).map(([key, value]) => `${key}: ${value.trim()}`), details.trim()].filter(Boolean).join('\n') || undefined,
       privacyAccepted,
       honeypot,
     });
@@ -75,7 +77,7 @@ export function QuoteRequestForm({
         city: check.sanitized.city,
         district: check.sanitized.district,
         projectType: projectType || undefined,
-        details: details || undefined,
+        details: [...Object.entries(serviceDetails).filter(([, value]) => value.trim()).map(([key, value]) => `${key}: ${value.trim()}`), details.trim()].filter(Boolean).join('\n') || undefined,
       });
       if (!waUrl) {
         setSubmitError('لم يعتمد مالك الموقع رقم واتساب المؤسسة بعد. يرجى التواصل هاتفياً أو المحاولة لاحقاً.');
@@ -95,6 +97,7 @@ export function QuoteRequestForm({
     setDistrict('');
     setProjectType('');
     setDetails('');
+    setServiceDetails({});
     setPrivacyAccepted(false);
     setFieldErrors({});
     setSubmitError(null);
@@ -182,13 +185,12 @@ export function QuoteRequestForm({
         {/* Full Name */}
         <div className="sm:col-span-2">
           <label htmlFor="quote-full-name" className="mb-1.5 block text-sm font-semibold text-slate-800">
-            الاسم الكامل / الجهة <span className="text-red-600">*</span>
+            الاسم الكامل / الجهة <span className="text-xs font-normal text-slate-500">(اختياري)</span>
           </label>
           <input
             id="quote-full-name"
             name="fullName"
             type="text"
-            required
             maxLength={120}
             autoComplete="name"
             value={fullName}
@@ -211,7 +213,7 @@ export function QuoteRequestForm({
         {/* Phone */}
         <div>
           <label htmlFor="quote-phone" className="mb-1.5 block text-sm font-semibold text-slate-800">
-            رقم الجوال <span className="text-red-600">*</span>
+            رقم الجوال <span className="text-xs font-normal text-slate-500">(اختياري)</span>
           </label>
           <input
             id="quote-phone"
@@ -219,7 +221,6 @@ export function QuoteRequestForm({
             type="tel"
             dir="ltr"
             inputMode="tel"
-            required
             maxLength={24}
             autoComplete="tel"
             value={phone}
@@ -246,12 +247,11 @@ export function QuoteRequestForm({
         {/* Service */}
         <div>
           <label htmlFor="quote-service" className="mb-1.5 block text-sm font-semibold text-slate-800">
-            الخدمة المطلوبة <span className="text-red-600">*</span>
+            الخدمة المطلوبة <span className="text-xs font-normal text-slate-500">(اختياري)</span>
           </label>
           <select
             id="quote-service"
             name="service"
-            required
             value={service}
             onChange={(e) => {
               setService(e.target.value);
@@ -275,16 +275,22 @@ export function QuoteRequestForm({
           )}
         </div>
 
+        {service && (SERVICES as readonly string[]).includes(service) && SERVICE_FORM_FIELDS[service as ServiceType].map((field) => (
+          <div key={field.label}>
+            <label className="mb-1.5 block text-sm font-semibold text-slate-800">{field.label} <span className="text-xs font-normal text-slate-500">(اختياري)</span></label>
+            <input value={serviceDetails[field.label] || ''} onChange={e => setServiceDetails(prev => ({ ...prev, [field.label]: e.target.value }))} placeholder={field.placeholder} className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900" />
+          </div>
+        ))}
+
         {/* City */}
         <div>
           <label htmlFor="quote-city" className="mb-1.5 block text-sm font-semibold text-slate-800">
-            المدينة <span className="text-red-600">*</span>
+            المدينة <span className="text-xs font-normal text-slate-500">(اختياري)</span>
           </label>
           <input
             id="quote-city"
             name="city"
             type="text"
-            required
             maxLength={80}
             autoComplete="address-level2"
             value={city}
@@ -307,13 +313,12 @@ export function QuoteRequestForm({
         {/* District */}
         <div>
           <label htmlFor="quote-district" className="mb-1.5 block text-sm font-semibold text-slate-800">
-            الحي / موقع المشروع <span className="text-red-600">*</span>
+            الحي / موقع المشروع <span className="text-xs font-normal text-slate-500">(اختياري)</span>
           </label>
           <input
             id="quote-district"
             name="district"
             type="text"
-            required
             maxLength={100}
             autoComplete="address-level3"
             value={district}

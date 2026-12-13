@@ -96,8 +96,9 @@ function validateCollection(kind: 'projects'|'advertisements', value: unknown): 
         if (!Array.isArray(v) || v.length > 8 || !v.every(x => typeof x === 'string' && /^\/uploads\/projects\/[a-zA-Z0-9._-]+$/.test(x))) throw new Error('INVALID_IMAGE_PATH');
         result[field] = v;
       } else if (field === 'image' && kind === 'advertisements') {
-        if (typeof v !== 'string' || !/^\/uploads\/advertisements\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
-        result[field] = v;
+        if (v === '') result[field] = '';
+        else if (typeof v !== 'string' || !/^\/uploads\/advertisements\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
+        else result[field] = v;
       } else if (field === 'active' && kind === 'advertisements') {
         result[field] = v === true;
       } else if (typeof v === 'string') result[field] = v.trim().slice(0, field === 'description' ? 3000 : 240);

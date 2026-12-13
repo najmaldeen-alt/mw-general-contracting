@@ -6,7 +6,7 @@ import { PrivacyPage } from './components/PrivacyPage.tsx';
 import { PublicFooter } from './components/PublicFooter.tsx';
 import { PublicHeader } from './components/PublicHeader.tsx';
 import { PublicHomePage } from './components/PublicHomePage.tsx';
-import { readPublicCompanyConfig } from './src/lib/supabase-public.ts';
+import { readPublicCompanyConfig, signOutAdmin } from './src/lib/supabase-public.ts';
 import type { PublicSiteConfig } from './src/shared/contracting.ts';
 
 const DEFAULT_CONFIG: PublicSiteConfig = {
@@ -59,8 +59,9 @@ export default function App() {
     setAdminToken(token); setAdminEmail(email); setAuthNotice(null);
   }, []);
   const handleAdminLogout = useCallback((notice?: string) => {
+    if (adminToken) void signOutAdmin(adminToken);
     setAdminToken(null); setAdminEmail(''); setAuthNotice(notice ?? null);
-  }, []);
+  }, [adminToken]);
 
   if (route === '/admin' || route === '/admin.html') {
     if (!adminToken) return <AdminAuthScreen initialNotice={authNotice} onAuthenticated={handleAdminAuthenticated} onBackHome={() => navigate('/')} />;

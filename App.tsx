@@ -12,6 +12,9 @@ const DEFAULT_CONFIG: PublicSiteConfig = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة',
   companyNameEn: 'MW General Contracting',
   headOfficeAddress: '',
+  headOfficeLat: null,
+  headOfficeLng: null,
+  headOfficePlaceId: '',
   heroImage: '',
   aboutImage: '',
   phone: '',
@@ -44,6 +47,27 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]') || document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'canonical' }));
+    canonical.href = window.location.origin + window.location.pathname;
+    document.getElementById('mw-organization-schema')?.remove();
+    const schema = document.createElement('script');
+    schema.id = 'mw-organization-schema';
+    schema.type = 'application/ld+json';
+    schema.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'GeneralContractor',
+      name: config.companyName,
+      alternateName: config.companyNameEn,
+      url: window.location.origin,
+      telephone: config.phone || undefined,
+      email: config.officialEmail || undefined,
+      address: config.headOfficeAddress ? { '@type': 'PostalAddress', streetAddress: config.headOfficeAddress, addressLocality: config.primaryCity || undefined, addressCountry: 'SA' } : undefined,
+      areaServed: config.serviceScope || config.primaryCity || undefined,
+    });
+    document.head.appendChild(schema);
+  }, [config]);
 
   useEffect(() => {
     fetch('/api/public/config')

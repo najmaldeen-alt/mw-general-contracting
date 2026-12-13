@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
+import { readPublicSiteCollections, saveSiteDocument, uploadSiteMedia } from '../src/lib/supabase-public.ts';
 import { ImagePlus, Plus, Save, Trash2, Loader2 } from 'lucide-react';
 
 type Project = {id:string;title:string;location:string;date:string;description:string;images:string[]};
@@ -17,11 +18,9 @@ export function AdminContentPanel({token,onUnauthorized}:{token:string;onUnautho
   const load=async()=>{
     setLoading(true);setMessage('');
     try {
-      const r=await fetch('/api/public/content');
-      const d=await r.json();
-      if(!r.ok) throw new Error(d.error||'تعذر تحميل المحتوى');
-      setProjects(Array.isArray(d.projects)?d.projects:[]);
-      setAds(Array.isArray(d.advertisements)?d.advertisements:[]);
+      const d=await readPublicSiteCollections();
+      setProjects(Array.isArray(d.projects)?d.projects as Project[]:[]);
+      setAds(Array.isArray(d.advertisements)?d.advertisements as Ad:[]);
     } catch(e) {setMessage(e instanceof Error?e.message:'تعذر تحميل المحتوى');}
     finally {setLoading(false);}
   };
@@ -30,14 +29,10 @@ export function AdminContentPanel({token,onUnauthorized}:{token:string;onUnautho
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>5*1024*1024){setMessage('اختر JPG أو PNG أو WEBP بحجم لا يتجاوز 5 ميجابايت.');return;}
     setUploading(id);
     try {
-      const data=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(new Error('تعذرت قراءة الصورة'));reader.readAsDataURL(file);});
-      const filename=id.replace(/[^a-zA-Z0-9_-]/g,'-')+'-'+Date.now();
-      const r=await fetch('/api/admin/upload/'+folder,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({filename,mimeType:file.type,data})});
-      if(r.status===401){onUnauthorized();return;}
-      const d=await r.json();if(!r.ok)throw new Error(d.error||'فشل رفع الصورة');
-      if(folder==='projects') setProjects(p=>p.map(x=>x.id===id?{...x,images:[...x.images,d.path]}:x));
-      else setAds(p=>p.map(x=>x.id===id?{...x,image:d.path}:x));
-      setMessage('تم رفع الصورة إلى GitHub. احفظ القسم لتثبيت ربطها بالمحتوى.');
+      const publicUrl=await uploadSiteMedia(token,folder,file,id);
+      if(folder==='projects') setProjects(p=>p.map(x=>x.id===id?{...x,images:[...x.images,publicUrl]}:x));
+      else setAds(p=>p.map(x=>x.id===id?{...x,image:publicUrl}:x));
+      setMessage('تم رفع الصورة إلى Supabase. احفظ القسم لتثبيت ربطها بالمحتوى.');
     } catch(e){setMessage(e instanceof Error?e.message:'فشل رفع الصورة');}
     finally{setUploading(null);}
   };
@@ -45,10 +40,8 @@ export function AdminContentPanel({token,onUnauthorized}:{token:string;onUnautho
     setSaving(true);setMessage('');
     try{
       const payload=kind==='projects'?{projects}:{advertisements:ads};
-      const r=await fetch('/api/admin/content/'+kind,{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(payload)});
-      if(r.status===401){onUnauthorized();return;}
-      const d=await r.json();if(!r.ok)throw new Error(d.error||'تعذر الحفظ');
-      setMessage('تم حفظ '+(kind==='projects'?'الأعمال':'الإعلانات')+' في GitHub.');
+      await saveSiteDocument(token,kind,payload);
+      setMessage('تم حفظ '+(kind==='projects'?'الأعمال':'الإعلانات')+' في Supabase.');
     }catch(e){setMessage(e instanceof Error?e.message:'تعذر الحفظ');}
     finally{setSaving(false);}
   };
@@ -61,7 +54,7 @@ export function AdminContentPanel({token,onUnauthorized}:{token:string;onUnautho
   const updateAd=(id:string,patch:Partial<Ad>)=>setAds(p=>p.map(x=>x.id===id?{...x,...patch}:x));
   return <section className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <div><h2 className="text-lg font-bold text-[#0B172A]">محتوى الموقع والصور</h2><p className="mt-1 text-xs text-slate-600">تُحفظ البيانات والصور في ملفات GitHub الخاصة بالمشروع.</p></div>
+      <div><h2 className="text-lg font-bold text-[#0B172A]">محتوى الموقع والصور</h2><p className="mt-1 text-xs text-slate-600">تُحفظ البيانات والصور في قاعدة بيانات Supabase ومخزن الصور.</p></div>
       <div className="flex gap-2">
         <button type="button" onClick={()=>setKind('projects')} className={`rounded-lg px-4 py-2 text-sm font-bold ${kind==='projects'?'bg-[#0B172A] text-white':'border border-slate-300'}`}>آخر أعمالنا</button>
         <button type="button" onClick={()=>setKind('advertisements')} className={`rounded-lg px-4 py-2 text-sm font-bold ${kind==='advertisements'?'bg-[#0B172A] text-white':'border border-slate-300'}`}>الإعلانات</button>

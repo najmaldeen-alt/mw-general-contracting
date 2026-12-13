@@ -20,6 +20,14 @@ services:
         value: "1"
       - key: GH_CONTENT_TOKEN
         sync: false
+      - key: GITHUB_CONTENT_REPOSITORY
+        value: najmaldeen-alt/mw-general-contracting
+      - key: GITHUB_CONTENT_BRANCH
+        value: main
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false
+      - key: APP_URL
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSCODE

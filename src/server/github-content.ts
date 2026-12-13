@@ -169,7 +169,7 @@ const IMAGE_MIME_BY_EXTENSION: Record<string, string> = { jpg: 'image/jpeg', jpe
 
 /** Read GitHub-hosted image bytes so a newly uploaded image is visible without a Render rebuild. */
 export async function readUploadedSiteImage(kind: 'company' | 'projects' | 'advertisements', filename: string): Promise<{ buffer: Buffer; mimeType: string }> {
-  if (!/^[a-zA-Z0-9_-]{1,60}\\.(?:jpe?g|png|webp)$/i.test(filename)) throw new Error('INVALID_IMAGE_PATH');
+  if (!/^[a-zA-Z0-9_-]{1,60}\.(?:jpe?g|png|webp)$/i.test(filename)) throw new Error('INVALID_IMAGE_PATH');
   const extension = filename.split('.').pop()?.toLowerCase() || '';
   const mimeType = IMAGE_MIME_BY_EXTENSION[extension];
   if (!mimeType) throw new Error('INVALID_IMAGE_PATH');
@@ -179,5 +179,5 @@ export async function readUploadedSiteImage(kind: 'company' | 'projects' | 'adve
   if (!response.ok) throw new Error(`GITHUB_IMAGE_READ_FAILED_${response.status}`);
   const file = await response.json() as { content?: string; encoding?: string };
   if (file.encoding !== 'base64' || !file.content) throw new Error('GITHUB_IMAGE_INVALID');
-  return { buffer: Buffer.from(file.content.replace(/\\s/g, ''), 'base64'), mimeType };
+  return { buffer: Buffer.from(file.content.replace(/\s/g, ''), 'base64'), mimeType };
 }

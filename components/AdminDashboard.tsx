@@ -144,8 +144,8 @@ export function AdminDashboard({
   );
 
   useEffect(() => {
-    fetchRequests(page);
-  }, [fetchRequests, page]);
+    if (activeTab === 'requests') fetchRequests(page);
+  }, [activeTab, fetchRequests, page]);
 
   const handleOpenDetails = async (item: QuoteRequestRecord) => {
     setSelectedRequest(item);

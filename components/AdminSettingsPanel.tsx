@@ -1,6 +1,7 @@
 import { Loader2, Save, ImagePlus, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PublicSiteConfig } from '../src/shared/contracting.ts';
+import { saveSiteDocument, uploadSiteMedia } from '../src/lib/supabase-public.ts';
 
 interface AdminSettingsPanelProps {
   token: string;
@@ -27,28 +28,9 @@ export function AdminSettingsPanel({
     setMessage(null);
 
     try {
-      const res = await fetch('/api/admin/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(form),
-      });
-
-      if (res.status === 401) {
-        onUnauthorized();
-        return;
-      }
-
-      const data = (await res.json()) as { config?: PublicSiteConfig; error?: string };
-      if (!res.ok || !data.config) {
-        setMessage({ type: 'err', text: data.error ?? 'تعذر حفظ الإعدادات.' });
-        return;
-      }
-      onConfigUpdated(data.config);
-      setForm(data.config);
-      setMessage({ type: 'ok', text: 'تم حفظ بيانات المؤسسة المعتمدة وتحديث الموقع العام.' });
+      await saveSiteDocument(token, 'company', form);
+      onConfigUpdated(form);
+      setMessage({ type: 'ok', text: 'تم حفظ بيانات المؤسسة في Supabase. سيقرأ الموقع العام التحديث تلقائياً عند إعادة التحميل.' });
     } catch {
       setMessage({ type: 'err', text: 'تعذر الاتصال بالخادم.' });
     } finally {
@@ -63,23 +45,9 @@ export function AdminSettingsPanel({
     }
     setUploadingImage(field);
     try {
-      const data = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('تعذرت قراءة الصورة.'));
-        reader.readAsDataURL(file);
-      });
-      const filename = field + '-' + Date.now();
-      const response = await fetch('/api/admin/upload/company', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ filename, mimeType: file.type, data }),
-      });
-      if (response.status === 401) { onUnauthorized(); return; }
-      const result = await response.json() as { path?: string; error?: string };
-      if (!response.ok || !result.path) throw new Error(result.error || 'تعذر رفع الصورة.');
-      setForm((prev) => ({ ...prev, [field]: result.path }));
-      setMessage({ type: 'ok', text: 'تم رفع الصورة. اضغط «حفظ إعدادات المؤسسة» لتفعيلها بالموقع.' });
+      const publicUrl = await uploadSiteMedia(token, 'company', file, field);
+      setForm((prev) => ({ ...prev, [field]: publicUrl }));
+      setMessage({ type: 'ok', text: 'تم رفع الصورة إلى Supabase. اضغط «حفظ إعدادات المؤسسة» لتفعيلها بالموقع.' });
     } catch (error) {
       setMessage({ type: 'err', text: error instanceof Error ? error.message : 'تعذر رفع الصورة.' });
     } finally {

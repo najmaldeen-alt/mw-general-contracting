@@ -26,6 +26,9 @@ npm run dev
 - عند حفظ المحتوى أو رفع صورة، يكتب الخادم مباشرة إلى GitHub Contents API باستخدام رمز محفوظ في متغير بيئة الخادم فقط.
 - أنواع الصور المقبولة JPEG وPNG وWEBP، والحد الأعلى 5 ميجابايت للصورة.
 - نموذج العملاء لا يرسل البيانات إلى خادم الموقع ولا يخزنها؛ يجهز رسالة واتساب، ثم يرسلها العميل بنفسه بعد فتح واتساب والضغط على إرسال.
+- نماذج التسعير المنبثقة تخصص الحقول حسب الخدمة، وجميع التفاصيل الإضافية اختيارية.
+- يمكن تحديد إحداثيات مقر المؤسسة من لوحة الإدارة، ولا تظهر خريطة المقر إلا بعد حفظ إحداثيات صحيحة.
+- صور GitHub المرفوعة تُقرأ عبر مسار الخادم `/uploads/:kind/:filename` دون الحاجة إلى إعادة بناء Render.
 - مسار API القديم `/api/submit-request` معطل ويعيد HTTP 410.
 
 ## متغيرات البيئة
@@ -34,6 +37,8 @@ npm run dev
 - `GH_CONTENT_TOKEN`: رمز GitHub بصلاحية Contents قراءة وكتابة للمستودع فقط عند الحاجة إلى حفظ الملفات أو رفع الصور.
 - `GITHUB_CONTENT_REPOSITORY`: افتراضياً `najmaldeen-alt/mw-general-contracting`.
 - `GITHUB_CONTENT_BRANCH`: افتراضياً `main`.
+- `VITE_GOOGLE_MAPS_API_KEY`: مفتاح Maps JavaScript API مع تفعيل Places API وتقييده بنطاق الموقع.
+- `APP_URL`: عنوان الموقع النهائي على Render لتوليد `robots.txt` و`sitemap.xml`.
 - `ADMIN_EMAIL` و`ADMIN_PASSCODE`: بيانات المشرف.
 
 ### الإنتاج على Render
@@ -42,6 +47,9 @@ npm run dev
 - `ADMIN_EMAIL`: بريد المشرف.
 - `ADMIN_PASSCODE`: كلمة مرور قوية لا تقل عن 16 حرفاً.
 - `SESSION_SECRET`: يولده Render تلقائياً عبر `generateValue`.
+- `GITHUB_CONTENT_REPOSITORY` و`GITHUB_CONTENT_BRANCH`: مستودع GitHub وفرع المحتوى.
+- `VITE_GOOGLE_MAPS_API_KEY`: مطلوب للخريطة والبحث عن عنوان المقر.
+- `APP_URL`: عنوان الخدمة العام، ويُستخدم في خريطة الموقع وملف robots.
 
 ## إنشاء مفتاح GitHub لحفظ الصور والمحتوى
 1. افتح GitHub Settings ← Developer settings ← Personal access tokens ← Fine-grained tokens.

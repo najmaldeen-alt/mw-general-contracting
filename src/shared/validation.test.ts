@@ -39,11 +39,11 @@ test('validatePhone rejects invalid or repetitive numbers', () => {
 
 test('validateQuotePayload enforces required fields, allowlists, and lengths', () => {
   const invalid = validateQuotePayload({
-    fullName: '   ',
+    fullName: 'x'.repeat(121),
     phone: '123',
     service: 'خدمة غير موجودة',
-    city: '',
-    district: 'أ',
+    city: 'x'.repeat(81),
+    district: 'x'.repeat(101),
     details: 'x'.repeat(3001),
     privacyAccepted: false,
   });
@@ -82,6 +82,11 @@ test('validateQuotePayload enforces required fields, allowlists, and lengths', (
   assert.equal(valid.valid, true);
   assert.equal(valid.sanitized.fullName, 'شركة المعمار الحديثة');
   assert.equal(valid.sanitized.phone, '+966501234567');
+
+  const partial = validateQuotePayload({ privacyAccepted: true });
+  assert.equal(partial.valid, true);
+  assert.equal(partial.sanitized.fullName, '');
+  assert.equal(partial.sanitized.phone, '');
 });
 
 test('WhatsApp URL builders strip + and spaces and require valid phone', () => {

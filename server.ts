@@ -23,7 +23,7 @@ import {
   updateAdminRequest,
 } from './src/server/db.ts';
 import { STATUS_LABELS } from './src/shared/contracting.ts';
-import { readCompanyContent, writeCompanyContent, readSiteCollections, writeSiteCollection, uploadSiteImage } from './src/server/github-content.ts';
+import { readCompanyContent, writeCompanyContent, readSiteCollections, writeSiteCollection, uploadSiteImage, readUploadedSiteImage } from './src/server/github-content.ts';
 import { isValidStatus, sanitizeCsvCell } from './src/shared/validation.ts';
 
 interface RateBucket {
@@ -70,14 +70,12 @@ export function createApp() {
 
   const app = express();
   const trustProxySetting = process.env.TRUST_PROXY?.trim();
-  app.set(
-    'trust proxy',
-    trustProxySetting === 'false'
-      ? false
-      : trustProxySetting && /^\\d+$/.test(trustProxySetting)
-        ? Number(trustProxySetting)
-        : 1,
-  );
+  const trustProxyValue =
+    trustProxySetting === 'false' ? false
+      : trustProxySetting === 'true' || trustProxySetting === '' || trustProxySetting === undefined ? 1
+      : /^\d+$/.test(trustProxySetting) ? Number(trustProxySetting)
+      : false;
+  app.set('trust proxy', trustProxyValue);
   app.disable('x-powered-by');
 
   app.use(express.json({ limit: '7mb' }));
@@ -412,7 +410,38 @@ export function createApp() {
     }
   });
 
-  // Static public folder assets (robots.txt, sitemap.xml, favicon.svg)
+  // Serve uploaded GitHub images immediately, without waiting for a Render rebuild.
+  app.get('/uploads/:kind/:filename', async (req, res, next) => {
+    const kind = req.params.kind;
+    if (kind !== 'company' && kind !== 'projects' && kind !== 'advertisements') { res.status(404).end(); return; }
+    try {
+      const image = await readUploadedSiteImage(kind, req.params.filename);
+      res.setHeader('Content-Type', image.mimeType);
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.send(image.buffer);
+    } catch (error) {
+      if (error instanceof Error && error.message === 'GITHUB_CONTENT_TOKEN_MISSING') { next(); return; }
+      if (error instanceof Error && error.message === 'IMAGE_NOT_FOUND') { res.status(404).end(); return; }
+      res.status(502).end();
+    }
+  });
+
+  const publicBaseUrl = (req: express.Request) => {
+    const configured = process.env.APP_URL?.trim();
+    return configured ? configured.replace(/\/+$/, '') : `${req.protocol}://${req.get('host')}`;
+  };
+  app.get('/robots.txt', (req, res) => {
+    const base = publicBaseUrl(req);
+    res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /admin\nSitemap: ${base}/sitemap.xml\n`);
+  });
+  app.get('/sitemap.xml', (req, res) => {
+    const base = publicBaseUrl(req);
+    const urls = ['/', '/privacy'];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(route => `  <url><loc>${base}${route}</loc></url>`).join('\n')}\n</urlset>`;
+    res.type('application/xml').send(xml);
+  });
+
+  // Static public folder assets (favicon.svg and other files)
   const publicDir = path.resolve(process.cwd(), 'public');
   if (fs.existsSync(publicDir)) {
     app.use(express.static(publicDir, { index: false }));

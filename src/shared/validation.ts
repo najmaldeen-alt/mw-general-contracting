@@ -178,37 +178,24 @@ export function validateQuotePayload(input: Partial<QuoteSubmissionInput>): {
   const botDetected = honeypot.length > 0;
 
   const fullName = typeof input.fullName === 'string' ? input.fullName.trim().replace(/\s+/g, ' ') : '';
-  if (!fullName) {
-    errors.fullName = 'الاسم الكامل أو اسم الجهة مطلوب.';
-  } else if (fullName.length < 2 || fullName.length > 120) {
-    errors.fullName = 'يجب أن يتراوح الاسم بين حرفين و120 حرفاً.';
+  if (fullName && (fullName.length < 2 || fullName.length > 120)) {
+    errors.fullName = 'إذا أُدخل الاسم فيجب أن يتراوح بين حرفين و120 حرفاً.';
   }
 
-  const phoneCheck = validatePhone(typeof input.phone === 'string' ? input.phone : '');
-  if (!phoneCheck.valid) {
-    errors.phone = phoneCheck.error ?? 'رقم الجوال غير صالح.';
-  }
+  const rawPhone = typeof input.phone === 'string' ? input.phone.trim() : '';
+  const phoneCheck = rawPhone ? validatePhone(rawPhone) : { valid: true, normalized: '', waDigits: '' };
+  if (!phoneCheck.valid) errors.phone = phoneCheck.error ?? 'رقم الجوال غير صالح.';
 
   const service = typeof input.service === 'string' ? input.service.trim() : '';
-  if (!service) {
-    errors.service = 'يرجى اختيار الخدمة المطلوبة.';
-  } else if (!(SERVICES as readonly string[]).includes(service)) {
+  if (service && !(SERVICES as readonly string[]).includes(service)) {
     errors.service = 'الخدمة المختارة غير معتمدة.';
   }
 
   const city = typeof input.city === 'string' ? input.city.trim().replace(/\s+/g, ' ') : '';
-  if (!city) {
-    errors.city = 'يرجى إدخال المدينة.';
-  } else if (city.length < 2 || city.length > 80) {
-    errors.city = 'يجب أن يتراوح اسم المدينة بين حرفين و80 حرفاً.';
-  }
+  if (city.length > 80) errors.city = 'يجب ألا يتجاوز اسم المدينة 80 حرفاً.';
 
   const district = typeof input.district === 'string' ? input.district.trim().replace(/\s+/g, ' ') : '';
-  if (!district) {
-    errors.district = 'يرجى إدخال الحي أو موقع المشروع.';
-  } else if (district.length < 2 || district.length > 100) {
-    errors.district = 'يجب أن يتراوح اسم الحي أو الموقع بين حرفين و100 حرف.';
-  }
+  if (district.length > 100) errors.district = 'يجب ألا يتجاوز اسم الحي أو الموقع 100 حرف.';
 
   const rawProjectType = typeof input.projectType === 'string' ? input.projectType.trim() : '';
   let projectType: string | null = null;

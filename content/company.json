@@ -8,5 +8,8 @@
   "primaryCity": "",
   "serviceScope": "",
   "licenseInfo": "",
-  "warrantyPolicy": ""
+  "warrantyPolicy": "",
+  "headOfficeLat": null,
+  "headOfficeLng": null,
+  "headOfficePlaceId": ""
 }

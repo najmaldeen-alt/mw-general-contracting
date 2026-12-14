@@ -1,6 +1,7 @@
 import { Loader2, Save, ImagePlus, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { PublicSiteConfig } from '../src/shared/contracting.ts';
+import { HeadOfficeMapPicker } from './HeadOfficeMapPicker.tsx';
 
 interface AdminSettingsPanelProps {
   token: string;
@@ -124,8 +125,15 @@ export function AdminSettingsPanel({
             <input id="set-company-name-en" dir="ltr" value={form.companyNameEn} onChange={e=>setForm(p=>({...p,companyNameEn:e.target.value}))} className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-left text-sm"/>
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="set-head-office" className="mb-1.5 block text-xs font-semibold text-slate-700">موقع المقر / العنوان</label>
-            <input id="set-head-office" value={form.headOfficeAddress} onChange={e=>setForm(p=>({...p,headOfficeAddress:e.target.value}))} placeholder="العنوان الذي ترغب بعرضه للزوار" className="w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm"/>
+            <h3 className="mb-2 text-sm font-bold text-[#0B172A]">تحديد موقع مقر المؤسسة</h3>
+            <HeadOfficeMapPicker
+              apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY || ''}
+              address={form.headOfficeAddress || ''}
+              lat={form.headOfficeLat}
+              lng={form.headOfficeLng}
+              placeId={form.headOfficePlaceId}
+              onChange={(next) => setForm(p => ({ ...p, headOfficeAddress: next.address, headOfficeLat: next.lat, headOfficeLng: next.lng, headOfficePlaceId: next.placeId }))}
+            />
           </div>
           <div>
             <label htmlFor="set-phone" className="mb-1.5 block text-xs font-semibold text-slate-700">

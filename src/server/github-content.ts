@@ -12,12 +12,14 @@ type ContentKind = keyof typeof CONTENT_FILES;
 export interface CompanyContent {
   companyName: string; companyNameEn: string; phone: string; whatsapp: string;
   officialEmail: string; headOfficeAddress: string; primaryCity: string;
+  headOfficeLat: number | null; headOfficeLng: number | null; headOfficePlaceId: string;
   heroImage: string; aboutImage: string;
   serviceScope: string; licenseInfo: string; warrantyPolicy: string;
 }
 const DEFAULT_COMPANY: CompanyContent = {
   companyName: 'مؤسسة إم دبليو للمقاولات العامة', companyNameEn: 'MW General Contracting',
-  phone: '', whatsapp: '', officialEmail: '', headOfficeAddress: '', primaryCity: '', heroImage: '', aboutImage: '',
+  phone: '', whatsapp: '', officialEmail: '', headOfficeAddress: '', primaryCity: '',
+  headOfficeLat: null, headOfficeLng: null, headOfficePlaceId: '', heroImage: '', aboutImage: '',
   serviceScope: '', licenseInfo: '', warrantyPolicy: '',
 };
 function repository(): string { return process.env.GITHUB_CONTENT_REPOSITORY?.trim() || DEFAULT_REPOSITORY; }
@@ -28,12 +30,18 @@ function normalizeCompany(value: unknown): CompanyContent {
   const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const limits: Record<keyof CompanyContent, number> = {
     companyName:120, companyNameEn:120, phone:30, whatsapp:30, officialEmail:120,
-    headOfficeAddress:240, primaryCity:80, heroImage:240, aboutImage:240, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
+    headOfficeAddress:240, primaryCity:80, headOfficeLat:0, headOfficeLng:0, headOfficePlaceId:200, heroImage:240, aboutImage:240, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
   };
   const result = { ...DEFAULT_COMPANY };
   for (const key of Object.keys(limits) as Array<keyof CompanyContent>) {
+    if (key === 'headOfficeLat' || key === 'headOfficeLng') continue;
     if (typeof input[key] === 'string') result[key] = (input[key] as string).trim().slice(0, limits[key]);
   }
+  const lat = input.headOfficeLat;
+  const lng = input.headOfficeLng;
+  result.headOfficeLat = typeof lat === 'number' && Number.isFinite(lat) && lat >= -90 && lat <= 90 ? lat : null;
+  result.headOfficeLng = typeof lng === 'number' && Number.isFinite(lng) && lng >= -180 && lng <= 180 ? lng : null;
+  if ((result.headOfficeLat === null) !== (result.headOfficeLng === null)) { result.headOfficeLat = null; result.headOfficeLng = null; }
   if (!result.companyName) result.companyName = DEFAULT_COMPANY.companyName;
   if (!result.companyNameEn) result.companyNameEn = DEFAULT_COMPANY.companyNameEn;
   return result;
@@ -89,8 +97,9 @@ function validateCollection(kind: 'projects'|'advertisements', value: unknown): 
         if (!Array.isArray(v) || v.length > 8 || !v.every(x => typeof x === 'string' && /^\/uploads\/projects\/[a-zA-Z0-9._-]+$/.test(x))) throw new Error('INVALID_IMAGE_PATH');
         result[field] = v;
       } else if (field === 'image' && kind === 'advertisements') {
-        if (typeof v !== 'string' || !/^\/uploads\/advertisements\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
-        result[field] = v;
+        if (v === '') result[field] = '';
+        else if (typeof v !== 'string' || !/^\/uploads\/advertisements\/[a-zA-Z0-9._-]+$/.test(v)) throw new Error('INVALID_IMAGE_PATH');
+        else result[field] = v;
       } else if (field === 'active' && kind === 'advertisements') {
         result[field] = v === true;
       } else if (typeof v === 'string') result[field] = v.trim().slice(0, field === 'description' ? 3000 : 240);
@@ -155,4 +164,37 @@ export async function uploadSiteImage(kind: 'company'|'projects'|'advertisements
   const filePath = `public/uploads/${kind}/${filename}.${extension}`;
   await writeFile(filePath,buffer.toString('base64'),`Upload ${kind} image ${filename}.${extension}`);
   return `/uploads/${kind}/${filename}.${extension}`;
+}
+
+
+const IMAGE_MIME_BY_EXTENSION: Record<string, string> = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' };
+
+/** Read GitHub-hosted image bytes so a newly uploaded image is visible without a Render rebuild. */
+export async function readUploadedSiteImage(kind: 'company' | 'projects' | 'advertisements', filename: string): Promise<{ buffer: Buffer; mimeType: string }> {
+  if (!/^[a-zA-Z0-9_-]{1,60}\.(?:jpe?g|png|webp)$/i.test(filename)) throw new Error('INVALID_IMAGE_PATH');
+  const extension = filename.split('.').pop()?.toLowerCase() || '';
+  const mimeType = IMAGE_MIME_BY_EXTENSION[extension];
+  if (!mimeType) throw new Error('INVALID_IMAGE_PATH');
+  const filePath = `public/uploads/${kind}/${filename}`;
+  const response = await githubRequest(`${apiUrl(filePath)}?ref=${encodeURIComponent(branch())}`);
+  if (response.status === 404) throw new Error('IMAGE_NOT_FOUND');
+  if (!response.ok) throw new Error(`GITHUB_IMAGE_READ_FAILED_${response.status}`);
+  const file = await response.json() as { content?: string; encoding?: string; download_url?: string };
+  let buffer: Buffer;
+  if (file.encoding === 'base64' && file.content) {
+    buffer = Buffer.from(file.content.replace(/\s/g, ''), 'base64');
+  } else if (file.download_url) {
+    // GitHub omits inline base64 for larger files; fetch its raw download URL instead.
+    const rawResponse = await fetch(file.download_url);
+    if (!rawResponse.ok) throw new Error('GITHUB_IMAGE_DOWNLOAD_FAILED');
+    buffer = Buffer.from(await rawResponse.arrayBuffer());
+  } else {
+    throw new Error('GITHUB_IMAGE_INVALID');
+  }
+  if (!buffer.length || buffer.length > 5 * 1024 * 1024) throw new Error('GITHUB_IMAGE_INVALID');
+  const validJpeg = mimeType === 'image/jpeg' && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const validPng = mimeType === 'image/png' && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const validWebp = mimeType === 'image/webp' && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (!validJpeg && !validPng && !validWebp) throw new Error('GITHUB_IMAGE_INVALID');
+  return { buffer, mimeType };
 }

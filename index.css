@@ -32,3 +32,12 @@
     scroll-behavior: auto;
   }
 }
+
+/* MW architectural button system */
+.mw-btn-brass { background: linear-gradient(135deg,#E2BC63,#C89B3C); color:#0B172A; border:1px solid #946B18; box-shadow:0 2px 8px rgba(11,23,42,.12); transition:filter .18s ease,transform .18s ease; }
+.mw-btn-brass:hover { filter:brightness(1.05); transform:translateY(-1px); }
+.mw-btn-navy { background:#0B172A; color:#E2BC63; border:1px solid rgba(200,155,60,.55); transition:background .18s ease; }
+.mw-btn-navy:hover { background:#132540; }
+.mw-btn-blueprint { background:#132540; color:#E2BC63; border:1px solid rgba(226,188,99,.45); }
+.mw-btn-draft { background:#fff; color:#0B172A; border:1px solid #C89B3C; }
+.mw-btn-whatsapp { background:#173D3A; color:#fff; border:1px solid #2C665F; }

@@ -78,6 +78,50 @@ export const SERVICE_DETAILS: ServiceDetail[] = [
   },
 ];
 
+export const SERVICE_FORM_FIELDS: Record<ServiceType, Array<{ label: string; placeholder: string }>> = {
+  'المقاولات العامة والبناء المتكامل': [
+    { label: 'نوع المبنى', placeholder: 'سكني، تجاري، إداري...' },
+    { label: 'نطاق التنفيذ', placeholder: 'تسليم مفتاح، عظم، أو جزء من المشروع' },
+    { label: 'المساحة التقريبية', placeholder: 'مثال: 500 م²' },
+    { label: 'عدد الأدوار', placeholder: 'مثال: 3 أدوار' },
+  ],
+  'الأعمال الإنشائية والخرسانة': [
+    { label: 'العنصر الإنشائي', placeholder: 'قواعد، أعمدة، أسقف...' },
+    { label: 'جاهزية المخططات', placeholder: 'متوفرة / قيد الإعداد' },
+    { label: 'مسطح البناء', placeholder: 'المساحة بالمتر المربع' },
+  ],
+  'التشطيبات الداخلية والخارجية': [
+    { label: 'نطاق التشطيب', placeholder: 'داخلي، خارجي، واجهات...' },
+    { label: 'مستوى التشطيب', placeholder: 'اقتصادي، متوسط، فاخر...' },
+    { label: 'المساحة التقديرية', placeholder: 'المساحة بالمتر المربع' },
+  ],
+  'أعمال الترميم والتدعيم': [
+    { label: 'نوع العقار', placeholder: 'فيلا، عمارة، مكتب...' },
+    { label: 'نوع الترميم أو التدعيم', placeholder: 'معالجة تشققات، تدعيم، تجديد...' },
+    { label: 'العمر التقريبي للمبنى', placeholder: 'عدد السنوات' },
+  ],
+  'الأعمال الكهروميكانيكية والتكييف (MEP)': [
+    { label: 'الأنظمة المطلوبة', placeholder: 'كهرباء، تكييف، سباكة، سلامة...' },
+    { label: 'حالة الموقع', placeholder: 'قائم، تحت الإنشاء، جديد...' },
+    { label: 'المساحة أو الحمولة التقديرية', placeholder: 'المساحة أو سعة التكييف' },
+  ],
+  'أعمال البنية التحتية والشبكات': [
+    { label: 'نوع الشبكة', placeholder: 'مياه، صرف، كهرباء، اتصالات...' },
+    { label: 'طبيعة الموقع', placeholder: 'سكني، تجاري، صناعي...' },
+    { label: 'المساحة أو طول المسار', placeholder: 'بالمتر أو الكيلومتر' },
+  ],
+  'الهياكل المعدنية والمستودعات': [
+    { label: 'نوع المنشأة', placeholder: 'هنجر، مستودع، مظلة...' },
+    { label: 'الأبعاد أو المساحة', placeholder: 'الطول × العرض أو المساحة' },
+    { label: 'الارتفاع الصافي', placeholder: 'الارتفاع بالمتر' },
+  ],
+  'إدارة المشاريع والإشراف الهندسي': [
+    { label: 'نطاق الإشراف', placeholder: 'إدارة كاملة، إشراف جزئي، ضبط جودة...' },
+    { label: 'المرحلة الحالية', placeholder: 'تصميم، تأسيس، تنفيذ، تشطيب...' },
+    { label: 'المدة المتوقعة', placeholder: 'المدة بالأيام أو الأشهر' },
+  ],
+};
+
 export const REQUEST_STATUSES = [
   'new',
   'reviewed',
@@ -115,6 +159,9 @@ export interface PublicSiteConfig {
   companyName: string;
   companyNameEn: string;
   headOfficeAddress?: string;
+  headOfficeLat?: number | null;
+  headOfficeLng?: number | null;
+  headOfficePlaceId?: string;
   heroImage?: string;
   aboutImage?: string;
   phone: string;

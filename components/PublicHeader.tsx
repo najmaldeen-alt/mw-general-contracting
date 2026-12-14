@@ -2,6 +2,7 @@ import { Menu, MessageCircle, Phone, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PublicSiteConfig } from '../src/shared/contracting.ts';
 import { buildClientWhatsAppUrl, buildTelUrl } from '../src/shared/validation.ts';
+import { MwMonogram } from './MwMonogram.tsx';
 
 interface PublicHeaderProps {
   config: PublicSiteConfig;
@@ -53,7 +54,7 @@ export function PublicHeader({ config, onNavigate, currentPath }: PublicHeaderPr
   const telUrl = buildTelUrl(config.phone);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-[#0B172A]/95 text-slate-100 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[#C89B3C]/25 bg-[#0B172A]/95 text-slate-100 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-8 px-4 py-3.5 sm:px-6 lg:px-8">
         {/* Zone 1: Single-line Brand Wordmark */}
         <a
@@ -62,9 +63,10 @@ export function PublicHeader({ config, onNavigate, currentPath }: PublicHeaderPr
             e.preventDefault();
             handleLinkClick('#hero');
           }}
-          className="text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C89B3C] sm:text-lg"
+          className="flex items-center gap-3 text-base font-bold tracking-tight text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C89B3C] sm:text-lg"
         >
-          {config.companyName}
+          <MwMonogram size={40} />
+          <span>{config.companyName}</span>
         </a>
 
         {/* Zone 2: Clean single-line text nav links */}
@@ -92,7 +94,7 @@ export function PublicHeader({ config, onNavigate, currentPath }: PublicHeaderPr
           <button
             type="button"
             onClick={() => handleLinkClick('#quote-form')}
-            className="hidden sm:inline-flex items-center justify-center rounded-lg bg-[#C89B3C] px-4 py-2 text-sm font-semibold text-[#0B172A] transition-colors hover:bg-[#D6AC50] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            className="hidden sm:inline-flex items-center justify-center mw-btn-brass rounded-lg px-4 py-2 text-sm font-semibold text-[#0B172A] transition-colors hover:bg-[#D6AC50] whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             طلب عرض سعر
           </button>
@@ -137,7 +139,7 @@ export function PublicHeader({ config, onNavigate, currentPath }: PublicHeaderPr
             <button
               type="button"
               onClick={() => handleLinkClick('#quote-form')}
-              className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#C89B3C] px-4 py-2.5 text-sm font-bold text-[#0B172A] transition-colors hover:bg-[#D6AC50]"
+              className="inline-flex min-h-[44px] w-full items-center justify-center mw-btn-brass rounded-lg px-4 py-2.5 text-sm font-bold text-[#0B172A] transition-colors hover:bg-[#D6AC50]"
             >
               طلب عرض سعر
             </button>

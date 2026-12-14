@@ -255,6 +255,7 @@ export function QuoteRequestForm({
             value={service}
             onChange={(e) => {
               setService(e.target.value);
+              setServiceDetails({});
               if (fieldErrors.service) setFieldErrors((p) => ({ ...p, service: undefined }));
             }}
             aria-invalid={Boolean(fieldErrors.service)}

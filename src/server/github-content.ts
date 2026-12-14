@@ -30,10 +30,11 @@ function normalizeCompany(value: unknown): CompanyContent {
   const input = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const limits: Record<keyof CompanyContent, number> = {
     companyName:120, companyNameEn:120, phone:30, whatsapp:30, officialEmail:120,
-    headOfficeAddress:240, primaryCity:80, headOfficePlaceId:200, heroImage:240, aboutImage:240, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
+    headOfficeAddress:240, primaryCity:80, headOfficeLat:0, headOfficeLng:0, headOfficePlaceId:200, heroImage:240, aboutImage:240, serviceScope:200, licenseInfo:300, warrantyPolicy:2000,
   };
   const result = { ...DEFAULT_COMPANY };
   for (const key of Object.keys(limits) as Array<keyof CompanyContent>) {
+    if (key === 'headOfficeLat' || key === 'headOfficeLng') continue;
     if (typeof input[key] === 'string') result[key] = (input[key] as string).trim().slice(0, limits[key]);
   }
   const lat = input.headOfficeLat;

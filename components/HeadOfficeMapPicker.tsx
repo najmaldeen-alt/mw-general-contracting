@@ -85,7 +85,7 @@ export function HeadOfficeMapPicker(props: Props) {
   }
 
   return <div className="space-y-3">
-    <input ref={searchInput} defaultValue={props.address} placeholder="ابحث عن عنوان المقر في Google Maps" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
+    <input ref={searchInput} defaultValue={props.address} onChange={e => props.onChange({ address: e.target.value, lat: props.lat ?? null, lng: props.lng ?? null, placeId: '' })} placeholder="ابحث عن عنوان المقر في Google Maps" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"/>
     <div ref={mapElement} className="h-72 w-full overflow-hidden rounded-lg border border-slate-200" aria-label="خريطة تحديد مقر المؤسسة"/>
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
       <label className="text-xs text-slate-600">خط العرض<input type="number" step="any" value={props.lat ?? ''} onChange={e => props.onChange({ address: props.address, lat: e.target.value === '' ? null : Number(e.target.value), lng: props.lng ?? null, placeId: '' })} className="mt-1 w-full rounded border border-slate-300 px-2 py-2 text-sm"/></label>

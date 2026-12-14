@@ -179,7 +179,22 @@ export async function readUploadedSiteImage(kind: 'company' | 'projects' | 'adve
   const response = await githubRequest(`${apiUrl(filePath)}?ref=${encodeURIComponent(branch())}`);
   if (response.status === 404) throw new Error('IMAGE_NOT_FOUND');
   if (!response.ok) throw new Error(`GITHUB_IMAGE_READ_FAILED_${response.status}`);
-  const file = await response.json() as { content?: string; encoding?: string };
-  if (file.encoding !== 'base64' || !file.content) throw new Error('GITHUB_IMAGE_INVALID');
-  return { buffer: Buffer.from(file.content.replace(/\s/g, ''), 'base64'), mimeType };
+  const file = await response.json() as { content?: string; encoding?: string; download_url?: string };
+  let buffer: Buffer;
+  if (file.encoding === 'base64' && file.content) {
+    buffer = Buffer.from(file.content.replace(/\s/g, ''), 'base64');
+  } else if (file.download_url) {
+    // GitHub omits inline base64 for larger files; fetch its raw download URL instead.
+    const rawResponse = await fetch(file.download_url);
+    if (!rawResponse.ok) throw new Error('GITHUB_IMAGE_DOWNLOAD_FAILED');
+    buffer = Buffer.from(await rawResponse.arrayBuffer());
+  } else {
+    throw new Error('GITHUB_IMAGE_INVALID');
+  }
+  if (!buffer.length || buffer.length > 5 * 1024 * 1024) throw new Error('GITHUB_IMAGE_INVALID');
+  const validJpeg = mimeType === 'image/jpeg' && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  const validPng = mimeType === 'image/png' && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  const validWebp = mimeType === 'image/webp' && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (!validJpeg && !validPng && !validWebp) throw new Error('GITHUB_IMAGE_INVALID');
+  return { buffer, mimeType };
 }

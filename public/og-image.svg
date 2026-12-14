@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0B172A"/><stop offset="1" stop-color="#172D4B"/></linearGradient><linearGradient id="gold" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#E2BC63"/><stop offset="1" stop-color="#946B18"/></linearGradient></defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <path d="M0 520H1200" stroke="#C89B3C" stroke-opacity=".35" stroke-width="2"/>
+  <circle cx="600" cy="255" r="150" fill="none" stroke="#C89B3C" stroke-opacity=".25" stroke-width="2"/>
+  <path d="M455 330V175h35l48 100 42-100h35v155h-38v-85l-38 85h-10l-38-85v85z" fill="none" stroke="url(#gold)" stroke-width="12" stroke-linejoin="round"/>
+  <path d="m610 330 58-155h42l-58 155zm67 0 58-155h28l-58 155z" fill="none" stroke="#F5F7FA" stroke-width="10" stroke-linejoin="round"/>
+  <text x="600" y="485" text-anchor="middle" fill="#F5F7FA" font-family="Arial,sans-serif" font-size="42" font-weight="700">MW GENERAL CONTRACTING</text>
+  <text x="600" y="535" text-anchor="middle" fill="#E2BC63" font-family="Arial,sans-serif" font-size="26">مؤسسة إم دبليو للمقاولات العامة</text>
+</svg>

@@ -12,6 +12,7 @@ async function startTestServer() {
   process.env.SESSION_SECRET = 'test-session-secret-with-at-least-32-bytes';
   process.env.ADMIN_EMAIL = 'owner@example.test';
   process.env.ADMIN_PASSCODE = 'StrongPass!2026';
+  process.env.APP_URL = 'https://mw.example.test';
   delete process.env.GH_CONTENT_TOKEN;
   const server = http.createServer(createApp());
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -21,7 +22,7 @@ async function startTestServer() {
     baseUrl: `http://127.0.0.1:${address.port}`,
     close: async () => {
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      for (const key of ['MW_DB_PATH','SESSION_SECRET','ADMIN_EMAIL','ADMIN_PASSCODE','GH_CONTENT_TOKEN']) delete process.env[key];
+      for (const key of ['MW_DB_PATH','SESSION_SECRET','ADMIN_EMAIL','ADMIN_PASSCODE','GH_CONTENT_TOKEN','APP_URL']) delete process.env[key];
       for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${tempDb}${suffix}`, { force: true });
     },
   };
@@ -30,6 +31,16 @@ async function startTestServer() {
 test('public enquiries are not persisted and admin content APIs are protected', async () => {
   const srv = await startTestServer();
   try {
+    const robots = await fetch(`${srv.baseUrl}/robots.txt`);
+    assert.equal(robots.status, 200);
+    assert.match(await robots.text(), /Sitemap: https:\/\/mw\.example\.test\/sitemap\.xml/);
+
+    const sitemap = await fetch(`${srv.baseUrl}/sitemap.xml`);
+    assert.equal(sitemap.status, 200);
+    const sitemapXml = await sitemap.text();
+    assert.match(sitemapXml, /https:\/\/mw\.example\.test\//);
+    assert.match(sitemapXml, /https:\/\/mw\.example\.test\/privacy/);
+
     const status = await fetch(`${srv.baseUrl}/api/admin/auth-status`);
     assert.equal(status.status, 200);
     assert.deepEqual(await status.json(), { setupRequired: false, envConfigured: true });
